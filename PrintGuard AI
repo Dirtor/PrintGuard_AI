@@ -1,0 +1,48 @@
+package predictor;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+public class EnterpriseAgentPredictor {
+	public static String askAgent(String material, String geometry) {
+        // Constructing a web endpoint targeting your deployed location
+        String url = "https://us-central1-dialogflow.googleapis.com/v3/projects/" 
+                     + AgentConfig.PROJECT_ID + "/locations/" 
+                     + AgentConfig.LOCATION + "/agents/" 
+                     + AgentConfig.AGENT_NAME + "/sessions/test-session:detectIntent";
+
+        // Cleaning up the text inputs so they play nicely inside JSON formatting
+        String cleanMaterial = material.replace("\"", "\\\"");
+        String cleanGeometry = geometry.replace("\"", "\\\"");
+
+        String jsonPayload = "{"
+            + "\"queryInput\": {"
+                + "\"text\": {"
+                    + "\"text\": \"Analyze this setup. Material: " + cleanMaterial + ". Geometry: " + cleanGeometry + "\""
+                + "},"
+                + "\"languageCode\": \"en\""
+            + "}"
+        + "}";
+
+        try {
+        	
+        	String token = "ya29.a0AQvPyINrDFA7PHkZJdZshaOCD3b_T8AIHcePd-gqYaWlRpo4Hh60_GEVt5sctK_0Jkrp33TvOPFsXZueeOyrtsoaZ78HWw3pzP4DR7nHhDKg54F3tqBvjlDxDKumV0u8KTIqVLRqsm6UqWZ-kovSNaf7W6ZsKgHOlQxP9OdHiwuTwxg0H9VkO84HpcexS2_70M7rgDdOp1WcZyqduCboKkJ8tznMQBzVLFM9rfLXxfkTMaHNfktpKT4F42jTzMXuKunEY4OTZBsJqGTvxAXOsCNgJFGwOPf_zWeCAL-i2wgP-zlT33P0TtDZG1OBIvVNo5wHEwLNr4rW96nJXjlscuDjQn3Pd2r9_0Zuk7oaCgYKAdQSARcSFQHGX2MigVmn6uwDKsTaysNjTYzJYw036";
+        	
+        	HttpClient client = HttpClient.newHttpClient();
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + token.trim())
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            return response.body();
+        } catch (Exception e) {
+            return "Connection failed: " + e.getMessage();
+        }
+    }
+
+}
