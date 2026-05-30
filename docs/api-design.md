@@ -2,7 +2,7 @@
 
 ## 1. API Principles
 
-The API should expose print job lifecycle operations, file uploads, analysis triggers, prediction results, webcam updates, and labeling. Heavy analysis should run asynchronously in the worker.
+The API should expose print job lifecycle operations, file uploads, analysis triggers, file-based prediction results, and labeling. Heavy analysis should run asynchronously in the worker.
 
 All endpoints should return stable job IDs and machine-readable status values so the frontend can poll or subscribe to updates.
 
@@ -19,6 +19,8 @@ monitoring
 completed
 failed
 ```
+
+`monitoring` is reserved for the future webcam risk-update module. It is not required for the MVP.
 
 ## 3. Endpoints
 
@@ -174,7 +176,7 @@ Response:
 }
 ```
 
-### Upload Webcam Frame
+### Future: Upload Webcam Frame
 
 ```http
 POST /api/jobs/{job_id}/webcam/frame
@@ -184,7 +186,7 @@ Purpose:
 
 - Store one frame or sampled image
 - Run frame-level analysis
-- Update the monitoring risk score
+- Update the monitoring risk score after a file-based prediction already exists
 
 Response:
 
@@ -235,3 +237,5 @@ Use a consistent error shape:
 ## 5. API Boundary
 
 The API should not expose model internals. It should expose stable feature and prediction results while allowing the ML implementation to change behind the scenes.
+
+For the MVP, `/prediction` is the primary product endpoint. Webcam endpoints should remain optional and can be implemented after the upload -> feature extraction -> prediction -> label loop is working.

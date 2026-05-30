@@ -4,7 +4,7 @@
 
 Use PostgreSQL for structured metadata and local/MinIO object storage for large files.
 
-Do not store STL files, G-code files, webcam frames, or model artifacts directly in PostgreSQL. Store file paths, checksums, and metadata in PostgreSQL.
+Do not store STL files, G-code files, future webcam frames, or model artifacts directly in PostgreSQL. Store file paths, checksums, and metadata in PostgreSQL.
 
 ## 2. Tables
 
@@ -45,8 +45,8 @@ Allowed file types:
 
 - `stl`
 - `gcode`
-- `webcam_frame`
 - `report`
+- `webcam_frame` for the future monitoring module
 
 ### geometry_features
 
@@ -121,7 +121,9 @@ CREATE TABLE recommendations (
 );
 ```
 
-### webcam_frames
+### future_webcam_frames
+
+This table is intentionally deferred until the file-based prediction MVP is working.
 
 ```sql
 CREATE TABLE webcam_frames (
@@ -174,3 +176,5 @@ The MVP model should focus on:
 Feature extraction logic should be versioned. Add a `feature_version` column later if feature definitions change during research.
 
 This matters because old labels and features must remain reproducible when training new models.
+
+The first schema should prioritize uploaded files, extracted file features, predictions, reasons, recommendations, and labels. Webcam frame storage can be added later without changing the core prediction tables.

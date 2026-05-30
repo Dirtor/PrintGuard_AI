@@ -30,7 +30,7 @@ Recommended action:
 
 ## 3. File Upload Safety
 
-The system accepts STL, G-code, and image uploads. The backend should:
+The MVP accepts STL and G-code uploads. Future monitoring features may also accept image uploads. The backend should:
 
 - Validate file extension and MIME type where possible
 - Enforce maximum file size
@@ -38,6 +38,7 @@ The system accepts STL, G-code, and image uploads. The backend should:
 - Generate server-side file names
 - Avoid executing uploaded files
 - Treat G-code as untrusted text input
+- Keep uploaded files and generated reports outside the application source tree
 
 ## 4. Model and Dataset Safety
 

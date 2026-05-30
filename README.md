@@ -1,737 +1,340 @@
-# PrintGuard_AI
-3D printing technology is widely used in education, prototyping, hobby manufacturing, and industrial production. However, one of the biggest challenges in FDM (Fused Deposition Modeling) printing is print failure.
+# PrintGuard AI
+
+PrintGuard AI is a research-oriented FDM 3D printing risk prediction system. The core workflow is:
+
+```text
+Upload STL / G-code / slicer parameters
+        |
+        v
+Extract geometry, toolpath, and process features
+        |
+        v
+Predict printability and failure risk
+        |
+        v
+Return risk scores, reasons, and optimization suggestions
+```
+
+The project is intentionally focused on prediction from model and print files first. Webcam monitoring is treated as a later enhancement for updating risk during printing, not as the MVP's main feature.
 
 ## Architecture Documents
 
-The project architecture has been expanded into separate design files:
+- [System Architecture](docs/architecture.md)
+- [API Design](docs/api-design.md)
+- [Data Model](docs/data-model.md)
+- [Development Roadmap](docs/roadmap.md)
+- [Literature Review](docs/literature-review.md)
+- [Security Notes](docs/security.md)
 
-* [System Architecture](docs/architecture.md)
-* [API Design](docs/api-design.md)
-* [Data Model](docs/data-model.md)
-* [Development Roadmap](docs/roadmap.md)
-* [Security Notes](docs/security.md)
+## Project Goal
 
-Common failure types include:
+The main goal is to estimate printability and failure risk before a user starts, or early in the preparation of, an FDM print. The system should help users answer:
 
-* First layer failure
-* Layer shift
-* Support collapse
-* Warping
-* Spaghetti failure
-* Under extrusion
+- Is this model likely to print successfully?
+- Which failure types are most likely?
+- Which geometry, G-code, or slicer settings are causing risk?
+- What settings or design changes could reduce risk?
 
-These failures cause:
+The project should not claim that STL/G-code alone can perfectly predict final print success. Real outcomes also depend on bed leveling, nozzle condition, filament moisture, printer calibration, ambient environment, and user setup. The MVP should therefore present predictions as risk assessment and decision support.
 
-* Material waste
-* Long print delays
-* Hardware wear
-* Increased production cost
-* User frustration
+## Target Users
 
-Most current systems only detect failures after they happen. Existing tools such as Obico mainly focus on webcam-based failure detection.
+Primary users:
 
-This project proposes a predictive AI system capable of estimating failure risk before or during printing.
+- Hobby makers
+- Beginner 3D printing users
+- Students
+- School laboratories
+- STEM education projects
 
-The system combines:
+Secondary users:
 
-* STL geometry analysis
-* G-code analysis
-* Slicer parameter analysis
-* Webcam monitoring
+- Advanced makers
+- Small print farms
+- AI and additive manufacturing researchers
 
-The goal is to build a multi-modal AI platform for:
+## Core Innovation
 
-* Failure prediction
-* Failure classification
-* Risk analysis
-* Optimization recommendation
+Most existing consumer-facing tools focus on detecting visible failures after a print has already started. PrintGuard AI focuses on pre-print and file-based risk prediction.
 
----
+| Innovation | Description |
+| --- | --- |
+| File-first prediction | Predict printability risk from STL, G-code, and slicer/material parameters |
+| Explainable risk scoring | Return risk scores with feature-level reasons |
+| Practical recommendations | Suggest support, temperature, speed, orientation, or geometry changes |
+| Research-ready dataset loop | Store features, labels, and model versions for reproducible experiments |
+| Optional live update path | Add webcam monitoring later to adjust risk during printing |
 
-## 1.2 Project Goal
+## Problem Definition
 
-The main goal of PrintGuard AI is to predict the possibility of 3D printing failure before catastrophic failure occurs.
+Current FDM workflows split the user's work across many tools:
 
-The system aims to:
+| Tool | Purpose |
+| --- | --- |
+| Cura / PrusaSlicer / SuperSlicer | Slice models and configure print settings |
+| Mesh repair tools | Fix geometry issues |
+| OctoPrint / Klipper dashboards | Manage print execution |
+| Obico-style systems | Detect visible print failures from camera frames |
 
-1. Predict print success probability
-2. Predict failure type risk
-3. Analyze possible failure reasons
-4. Recommend optimization strategies
-5. Monitor print status using webcam AI
-6. Build a research-oriented multi-modal AI pipeline
+The missing product layer is a unified prediction tool that takes the print artifacts users already have and explains file-level risk before material and time are wasted.
 
----
+Research question:
 
-## 1.3 Target Users
+> How can AI estimate FDM printability and failure risk from STL geometry, G-code toolpaths, and slicer/material parameters before visible failure occurs?
 
-### Primary Users
+## MVP Scope
 
-* Hobby makers
-* Beginner 3D printing users
-* Students
-* School laboratories
-* STEM education projects
+Included in the MVP:
 
-### Secondary Users
+- STL upload
+- Optional G-code upload
+- Manual slicer/material parameter input
+- Geometry feature extraction
+- G-code feature extraction
+- Rule-based baseline risk scoring
+- XGBoost/LightGBM training path once labeled data exists
+- Failure risk prediction for selected failure types
+- Human-readable reasons and optimization suggestions
+- Label entry after printing to improve the dataset
 
-* Advanced makers
-* Small print farms
-* AI/robotics researchers
+Deferred from the MVP:
 
----
+- Webcam real-time monitoring
+- Automatic printer control
+- Multi-printer scheduling
+- Industrial telemetry integrations
+- Full multi-modal transformer models
+- Reinforcement learning optimization
 
-## 1.4 Core Innovation
+## Primary Failure Types
 
-Unlike traditional failure detection systems that detect failures after they occur, PrintGuard AI focuses on predictive analysis.
+The first prediction model should focus on three failure categories:
 
-Core innovation points:
+| Failure Type | Main Input Signals |
+| --- | --- |
+| First layer failure | bed temperature, material, layer height, first-layer speed, model footprint |
+| Layer shift | G-code motion complexity, feedrate changes, acceleration-related features |
+| Support collapse | overhang ratio, support area estimate, support density, model height |
 
-| Innovation                 | Description                                                   |
-| -------------------------- | ------------------------------------------------------------- |
-| Predictive AI              | Predict failure before catastrophic failure occurs            |
-| Multi-modal analysis       | Combines geometry, G-code, slicer settings, and webcam images |
-| Risk scoring system        | Predicts separate risks for different failure types           |
-| Explainable AI             | Provides failure reasons and optimization suggestions         |
-| Research-oriented pipeline | Supports future AI model experiments                          |
+Other failures such as warping, spaghetti, and under-extrusion can be added after the baseline dataset and labeling loop are stable.
 
----
-
-# 2. Problem Definition
-
-## 2.1 Existing Problems in 3D Printing
-
-Current FDM printing systems have several major issues:
-
-### 1. Lack of Predictive Analysis
-
-Most systems only detect failures after the print has already failed.
-
-Example:
-
-* Spaghetti already formed
-* Support already collapsed
-* First layer already detached
-
-This causes wasted time and materials.
-
----
-
-### 2. High Complexity for Beginners
-
-New users often do not understand:
-
-* Temperature settings
-* Support settings
-* Speed settings
-* Layer height configuration
-
-This leads to frequent failed prints.
-
----
-
-### 3. No Unified Failure Analysis Platform
-
-Current tools are separated:
-
-| Tool        | Purpose            |
-| ----------- | ------------------ |
-| Cura        | Slicing            |
-| SuperSlicer | Advanced slicing   |
-| Obico       | Webcam detection   |
-| OctoPrint   | Printer management |
-
-There is no integrated AI prediction platform.
-
----
-
-## 2.2 Research Problem
-
-This project attempts to answer:
-
-“How can AI predict 3D printing failures using multi-modal data before catastrophic print failure occurs?”
-
----
-
-# 3. System Scope
-
-## 3.1 MVP Scope
-
-The MVP focuses on:
-
-### Included Features
-
-* STL upload
-* Geometry feature extraction
-* Slicer parameter analysis
-* G-code feature extraction
-* Webcam monitoring
-* Failure risk prediction
-* Failure reason analysis
-* Optimization suggestions
-
----
-
-### Excluded Features
-
-* Automatic printer control
-* Large-scale print farm management
-* Full reinforcement learning optimization
-* Multi-printer scheduling
-* Commercial cloud infrastructure
-
----
-
-## 3.2 Primary Failure Types
-
-The system focuses on three main failure types:
-
-| Failure Type        | Reason for Selection                    |
-| ------------------- | --------------------------------------- |
-| First layer failure | Most common and visually detectable     |
-| Layer shift         | Strong relation to motion/G-code        |
-| Support collapse    | Strong relation to geometry and slicing |
-
----
-
-# 4. System Architecture
-
-## 4.1 High-Level Architecture
+## System Architecture
 
 ```text
-User Upload STL
-        │
-        ▼
- Geometry Analyzer
-        │
-        ▼
- Slicer Engine
-(Cura/SuperSlicer)
-        │
-        ▼
- G-code Feature Extractor
-        │
-        ▼
- AI Prediction Engine
-        │
- ┌──────┼──────┐
- ▼      ▼      ▼
-Risk  Failure  Quality
-Score  Type    Score
-        │
-        ▼
- Webcam Monitoring
-        │
-        ▼
- Real-time Prediction Update
+User Uploads Print Artifacts
+  - STL
+  - optional G-code
+  - slicer/material parameters
+        |
+        v
+Backend API creates a print job
+        |
+        v
+Worker extracts features
+  - geometry features
+  - G-code/toolpath features
+  - process parameter features
+        |
+        v
+Prediction engine
+  - rule baseline first
+  - XGBoost/LightGBM after labels
+        |
+        v
+Risk report
+  - success probability
+  - first layer risk
+  - layer shift risk
+  - support collapse risk
+  - reasons
+  - recommendations
 ```
 
----
-
-## 4.2 System Components
-
-### Frontend
-
-Responsibilities:
-
-* STL upload
-* Print analysis dashboard
-* Risk visualization
-* Webcam streaming
-* Prediction display
-
-Suggested stack:
-
-* React
-* Next.js
-* TailwindCSS
-* Three.js
-
----
-
-### Backend
-
-Responsibilities:
-
-* API service
-* AI inference pipeline
-* Data processing
-* Job scheduling
-
-Suggested stack:
-
-* Python
-* FastAPI
-* Celery
-* Redis
-
----
-
-### AI Service
-
-Responsibilities:
-
-* Feature extraction
-* Model inference
-* Failure classification
-* Risk scoring
-
-Suggested stack:
-
-* PyTorch
-* XGBoost
-* LightGBM
-* OpenCV
-
----
-
-### Database
-
-Responsibilities:
-
-* Store print jobs
-* Store prediction results
-* Store labels
-* Store webcam metadata
-
-Suggested stack:
-
-* PostgreSQL
-* MinIO/Object Storage
-
----
-
-# 5. Data Pipeline Design
-
-## 5.1 Input Data Types
-
-The system uses multiple data sources.
-
-| Data Type          | Source                   |
-| ------------------ | ------------------------ |
-| STL model          | User upload              |
-| G-code             | Cura/SuperSlicer         |
-| Slicer parameters  | Cura/SuperSlicer profile |
-| Webcam images      | Webcam stream            |
-| Optional telemetry | Printer sensors          |
-
----
-
-## 5.2 Geometry Feature Extraction
-
-The STL analyzer extracts:
-
-| Feature            | Purpose                        |
-| ------------------ | ------------------------------ |
-| Model height       | Stability analysis             |
-| Bounding box       | Printer limit analysis         |
-| Overhang ratio     | Support collapse prediction    |
-| Surface complexity | Difficulty estimation          |
-| Thin wall count    | Structural weakness            |
-| Support area       | Support requirement estimation |
-
-Suggested libraries:
-
-* trimesh
-* Open3D
-* numpy-stl
-
----
-
-## 5.3 G-code Feature Extraction
-
-The G-code parser extracts:
-
-| Feature              | Purpose                    |
-| -------------------- | -------------------------- |
-| Print speed changes  | Layer shift prediction     |
-| Retraction frequency | Stringing analysis         |
-| Travel distance      | Time estimation            |
-| Layer transitions    | Motion complexity          |
-| Acceleration changes | Mechanical stress analysis |
-
----
-
-## 5.4 Webcam Pipeline
-
-The webcam pipeline performs:
-
-* Frame capture
-* Frame preprocessing
-* Failure prediction
-* Risk score update
-
-Target webcam tasks:
-
-| Task                       | Method            |
-| -------------------------- | ----------------- |
-| First layer detection      | CNN               |
-| Support instability        | Vision analysis   |
-| Early spaghetti prediction | Temporal analysis |
-
----
-
-# 6. AI Model Design
-
-## 6.1 AI Architecture Strategy
-
-The project uses a hybrid AI architecture.
-
-### Phase 1
-
-Traditional ML:
-
-* XGBoost
-* LightGBM
-
-Inputs:
-
-* Geometry features
-* Slicer parameters
-* G-code features
-
-Outputs:
-
-* Failure risk score
-* Failure classification
-
----
-
-### Phase 2
-
-Deep learning expansion:
-
-* CNN webcam analysis
-* Point cloud learning
-* Multi-modal fusion experiments
-
----
-
-## 6.2 Risk Scoring System
-
-The system predicts independent risks.
-
-Example:
+Recommended stack:
+
+- Frontend: Next.js, React, TailwindCSS, Three.js
+- Backend API: FastAPI
+- Worker: Celery or RQ with Redis
+- ML package: Python, scikit-learn, XGBoost or LightGBM
+- Geometry tools: trimesh first, Open3D later
+- Storage: PostgreSQL plus local/MinIO object storage
+
+## Feature Extraction
+
+### Geometry Features
+
+| Feature | Purpose |
+| --- | --- |
+| Model height | Stability and print duration proxy |
+| Bounding box | Printer limit and footprint analysis |
+| Footprint area | First-layer adhesion signal |
+| Overhang ratio | Support and collapse risk |
+| Support area estimate | Support requirement signal |
+| Surface complexity | Difficulty estimate |
+| Thin wall count | Structural weakness signal |
+
+### G-code Features
+
+| Feature | Purpose |
+| --- | --- |
+| Layer count | Print duration and complexity |
+| Travel distance | Motion and time estimate |
+| Retraction count | Stringing and motion complexity |
+| Speed change count | Layer shift and mechanical stress signal |
+| Average feedrate | Process aggressiveness |
+| Maximum feedrate | Layer shift risk signal |
+| Extrusion distance | Material and time estimate |
+
+### Process Parameters
+
+| Parameter | Purpose |
+| --- | --- |
+| Material | Temperature and adhesion assumptions |
+| Nozzle temperature | Under/over extrusion risk |
+| Bed temperature | First-layer and warping risk |
+| Print speed | Quality and mechanical stress signal |
+| Layer height | Adhesion, detail, and print time signal |
+| Support density | Support-collapse risk signal |
+
+## Prediction Output
+
+Example response:
 
 ```json
 {
-  "first_layer_risk": 0.72,
-  "support_collapse_risk": 0.43,
-  "layer_shift_risk": 0.15
+  "success_probability": 0.78,
+  "risks": {
+    "first_layer_failure": 0.62,
+    "layer_shift": 0.18,
+    "support_collapse": 0.41
+  },
+  "top_reasons": [
+    {
+      "code": "high_overhang_ratio",
+      "message": "Model has large unsupported overhang areas.",
+      "related_feature": "overhang_ratio",
+      "weight": 0.31
+    }
+  ],
+  "recommendations": [
+    {
+      "action": "increase_support_density",
+      "reason": "Support collapse risk is elevated."
+    }
+  ],
+  "model_version": "baseline-rules-v1"
 }
 ```
 
----
+## Dataset Plan
 
-## 6.3 Explainable AI
+The project should build a research loop around real print outcomes:
 
-The system also provides explanations.
+1. Upload STL/G-code/settings.
+2. Extract and store features.
+3. Generate a prediction.
+4. Print the part.
+5. Label the outcome as success or failure.
+6. Export features and labels for model training.
+7. Compare rule-based, XGBoost, and LightGBM baselines.
 
-Example:
+Initial labels:
 
-```json
-{
-  "reason": [
-    "large unsupported overhang",
-    "bed temperature too low"
-  ]
-}
+```text
+success
+first_layer_failure
+layer_shift
+support_collapse
+warping
+spaghetti
+under_extrusion
+unknown
 ```
 
----
+The first model should train only on labels that have enough examples. The UI should make it clear when a score is generated by rules rather than by a trained model.
 
-# 7. Dataset Plan
+## Development Phases
 
-## 7.1 Dataset Strategy
+### Phase 1: File-Based Prediction Foundation
 
-The project uses a semi-self-built dataset.
+- Repository structure
+- FastAPI backend skeleton
+- Job creation API
+- STL upload API
+- Manual slicer/material parameter input
+- Local object storage
+- Dashboard shell
 
-Dataset sources:
+### Phase 2: Feature Extraction
 
-| Source                | Description               |
-| --------------------- | ------------------------- |
-| Self-generated prints | Controlled experiments    |
-| Public datasets       | Existing failure images   |
-| Obico examples        | Webcam failure references |
+- STL geometry analyzer
+- Optional G-code upload
+- G-code feature extractor
+- Feature result API
+- Feature display in dashboard
 
----
+### Phase 3: Baseline Risk Prediction
 
-## 7.2 Controlled Failure Generation
+- Rule-based baseline predictor
+- Prediction API
+- Risk score dashboard
+- Reason and recommendation generator
+- Model version tracking
 
-The team intentionally creates failures.
+### Phase 4: Dataset and Training Loop
 
-Example methods:
+- Label submission API
+- Labeling UI
+- Dataset export script
+- XGBoost/LightGBM training script
+- Evaluation report with accuracy, precision, recall, F1, and ROC-AUC
 
-| Failure Type        | Experimental Method         |
-| ------------------- | --------------------------- |
-| First layer failure | Reduce bed temperature      |
-| Layer shift         | Increase speed/acceleration |
-| Support collapse    | Remove support density      |
+### Phase 5: Optional Webcam Risk Update
 
----
+- Webcam frame upload endpoint
+- Basic frame-level analyzer
+- Risk update panel
+- Late fusion experiment between file-based prediction and image-based monitoring
 
-## 7.3 Dataset Labels
+## Evaluation Metrics
 
-Each print receives labels.
+Model metrics:
 
-Example:
+- Accuracy
+- Precision
+- Recall
+- F1-score
+- ROC-AUC
+- Calibration error for risk scores
 
-```json
-{
-  "success": false,
-  "failure_type": "support_collapse",
-  "temperature": 205,
-  "speed": 120,
-  "support_density": 5
-}
+System metrics:
+
+- Upload-to-prediction latency
+- Feature extraction time
+- Prediction API response time
+- Dataset export reproducibility
+
+## Risks and Limitations
+
+- STL/G-code cannot observe printer condition, bed leveling, nozzle health, filament moisture, or environmental factors.
+- Small datasets can make trained models overfit.
+- Different slicers and printer profiles may produce incompatible G-code patterns.
+- Failure labels can be ambiguous without clear labeling rules.
+- The first version should be described as risk assessment, not guaranteed failure prediction.
+
+## Future Work
+
+- Webcam monitoring as print-time risk update
+- Point cloud features from STL geometry
+- Orientation and support optimization
+- Slicer profile recommendation
+- Multi-modal fusion of file features and webcam evidence
+- Automatic printer pause/control after the monitoring path is reliable
+
+## Conclusion
+
+PrintGuard AI should start as a file-first printability and failure-risk prediction system. This direction is easier to demonstrate than real-time webcam detection, has a clearer product loop for beginner users, and avoids competing directly with mature camera-monitoring tools. Webcam analysis remains valuable later, but the core MVP is:
+
+```text
+Upload print files -> predict risk -> explain why -> recommend changes
 ```
-
----
-
-# 8. Database Design
-
-## 8.1 Print Job Table
-
-Example schema:
-
-```sql
-CREATE TABLE print_jobs (
-    id SERIAL PRIMARY KEY,
-    model_name TEXT,
-    printer_type TEXT,
-    material_type TEXT,
-    nozzle_temp INTEGER,
-    bed_temp INTEGER,
-    print_speed INTEGER,
-    layer_height FLOAT,
-    success BOOLEAN,
-    failure_type TEXT,
-    created_at TIMESTAMP
-);
-```
-
----
-
-## 8.2 Webcam Metadata Table
-
-```sql
-CREATE TABLE webcam_frames (
-    id SERIAL PRIMARY KEY,
-    print_job_id INTEGER,
-    frame_path TEXT,
-    timestamp TIMESTAMP,
-    risk_score FLOAT
-);
-```
-
----
-
-# 9. API Design
-
-## 9.1 Upload STL
-
-Endpoint:
-
-```http
-POST /api/upload-stl
-```
-
-Purpose:
-
-* Upload STL model
-* Start slicing analysis
-
----
-
-## 9.2 Predict Failure Risk
-
-Endpoint:
-
-```http
-POST /api/predict
-```
-
-Response example:
-
-```json
-{
-  "first_layer_risk": 0.72,
-  "support_collapse_risk": 0.43,
-  "layer_shift_risk": 0.15
-}
-```
-
----
-
-## 9.3 Webcam Prediction Update
-
-Endpoint:
-
-```http
-POST /api/webcam-frame
-```
-
-Purpose:
-
-* Upload webcam frame
-* Update real-time risk
-
----
-
-# 10. Frontend Design
-
-## 10.1 Main Dashboard
-
-Main dashboard includes:
-
-* STL preview
-* Risk score display
-* Failure explanation panel
-* Webcam stream
-* Optimization recommendations
-
----
-
-## 10.2 UI Design Goals
-
-The UI should:
-
-* Be beginner friendly
-* Provide visual explanations
-* Display risk clearly
-* Support real-time updates
-
----
-
-# 11. Development Plan
-
-## 11.1 Team Structure
-
-Team size:
-
-* 2 members
-* 6 months
-
----
-
-## 11.2 Development Phases
-
-### Phase 1 (Month 1-2)
-
-Core infrastructure:
-
-* Backend setup
-* STL parser
-* G-code parser
-* Database setup
-
----
-
-### Phase 2 (Month 2-4)
-
-AI baseline:
-
-* Feature extraction
-* XGBoost training
-* Risk prediction
-
----
-
-### Phase 3 (Month 4-5)
-
-Webcam integration:
-
-* Webcam stream
-* Vision model
-* Real-time prediction
-
----
-
-### Phase 4 (Month 5-6)
-
-Final integration:
-
-* Frontend polish
-* Evaluation
-* Competition presentation
-* Documentation
-
----
-
-# 12. Evaluation Metrics
-
-## 12.1 AI Metrics
-
-| Metric    | Purpose                    |
-| --------- | -------------------------- |
-| Accuracy  | Classification performance |
-| Precision | Failure detection quality  |
-| Recall    | Failure capture ability    |
-| F1-score  | Overall model balance      |
-| ROC-AUC   | Risk prediction quality    |
-
----
-
-## 12.2 System Metrics
-
-| Metric             | Purpose               |
-| ------------------ | --------------------- |
-| Prediction latency | Real-time capability  |
-| Webcam FPS         | Monitoring smoothness |
-| Upload time        | User experience       |
-
----
-
-# 13. Risks and Limitations
-
-## Technical Risks
-
-* Small dataset size
-* Limited hardware availability
-* Webcam lighting inconsistency
-* Printer hardware variation
-
----
-
-## Research Risks
-
-* Generalization difficulty
-* Failure label ambiguity
-* Multi-modal synchronization complexity
-
----
-
-# 14. Future Work
-
-Possible future expansions:
-
-* Full multi-modal transformer
-* Reinforcement learning optimization
-* Automatic slicing optimization
-* Print farm management
-* Industrial telemetry integration
-* Point cloud neural networks
-
----
-
-# 15. Conclusion
-
-PrintGuard AI proposes a research-oriented multi-modal AI platform for predictive 3D printing failure analysis.
-
-By combining:
-
-* Geometry analysis
-* G-code analysis
-* Slicer parameters
-* Webcam monitoring
-
-The system attempts to move from reactive failure detection to proactive failure prediction.
-
-The project demonstrates:
-
-* Practical AI engineering
-* Multi-modal data integration
-* Explainable risk prediction
-* Real-world industrial AI concepts
-
-The final system aims to provide both educational value and research value for AI-assisted additive manufacturing.

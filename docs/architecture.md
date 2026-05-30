@@ -2,12 +2,13 @@
 
 ## 1. Architecture Goal
 
-PrintGuard AI is a research-oriented multi-modal platform for predictive FDM 3D printing failure analysis. The system should predict risk before or during printing by combining:
+PrintGuard AI is a research-oriented FDM printability and failure-risk prediction platform. The MVP should predict risk from uploaded print artifacts before printing starts by combining:
 
 - STL geometry features
 - G-code motion/toolpath features
 - Slicer and material parameters
-- Webcam monitoring signals
+
+Webcam monitoring is a later risk-update module. It should not be required for the first working product.
 
 The first version should stay practical for a small team: one web application, one backend API, one background worker, one ML package, and a database/object storage layer. The boundaries should still be clear enough to split into separate services later.
 
@@ -36,16 +37,14 @@ flowchart TD
   C --> G["Slicer Adapter"]
   C --> H["G-code Feature Extractor"]
   C --> I["ML Inference Engine"]
-  J["Webcam Stream / Frame Upload"] --> B
-  C --> K["Vision Analyzer"]
   F --> L["Feature Tables"]
   G --> L
   H --> L
-  K --> L
   L --> I
   I --> M["Risk Score + Explanation + Suggestions"]
   M --> D
   B --> A
+  N["Future Webcam Risk Update"] -.-> B
 ```
 
 ## 4. Repository Layout
@@ -105,7 +104,7 @@ The frontend is responsible for user interaction only:
 - Capture or upload slicer/material parameters
 - Preview the STL model with Three.js
 - Display job status, extracted features, risk scores, explanations, and recommendations
-- Show webcam stream or uploaded monitoring frames
+- Collect final print labels after the user prints the part
 
 The frontend should not run heavy geometry analysis or model inference.
 
@@ -130,7 +129,6 @@ The worker runs long-running tasks:
 - Optional slicer invocation
 - G-code feature extraction
 - Baseline ML inference
-- Webcam frame preprocessing and vision scoring
 - Report generation
 
 Workers should write outputs back to the database and object storage, then update job status.
@@ -141,7 +139,6 @@ The ML package should stay independent from web framework details:
 
 - Feature extraction functions
 - Baseline XGBoost/LightGBM models
-- Vision model experiments
 - Model training scripts
 - Inference wrappers
 - Explanation and recommendation mapping
@@ -157,14 +154,12 @@ PostgreSQL stores structured metadata:
 - Extracted features
 - Predictions
 - Prediction reasons
-- Webcam frame metadata
 - Human labels
 
 Object storage stores large artifacts:
 
 - STL files
 - G-code files
-- Webcam frames
 - Generated reports
 - Trained model artifacts when needed
 
@@ -181,8 +176,7 @@ Object storage stores large artifacts:
 9. Explanation module maps high-impact features to human-readable reasons.
 10. Recommendation module generates optimization suggestions.
 11. Frontend displays risk, reasons, and suggestions.
-12. Webcam frames can update risk during printing.
-13. Human labels are saved after the print finishes to improve the dataset.
+12. Human labels are saved after the print finishes to improve the dataset.
 
 ## 7. MVP Scope
 
@@ -203,6 +197,7 @@ The MVP should defer:
 - Automatic printer control
 - Multi-printer scheduling
 - Full cloud deployment
+- Webcam real-time monitoring
 - Reinforcement learning
 - Full multi-modal transformer model
 - Industrial telemetry integrations
@@ -217,17 +212,26 @@ Start with structured features and a simple model:
 - XGBoost or LightGBM once labeled data exists
 - Separate risk outputs for first layer failure, layer shift, and support collapse
 
-### Phase 2: Webcam
+### Phase 2: Training Loop
 
-Add frame-level webcam analysis:
+Once labeled examples exist, upgrade from rules to supervised tabular models:
+
+- XGBoost or LightGBM
+- Feature importance and SHAP explanations
+- Model version tracking
+- Evaluation reports for accuracy, precision, recall, F1, and ROC-AUC
+
+### Phase 3: Optional Webcam Risk Update
+
+Add frame-level webcam analysis after the file-based prediction loop works:
 
 - First layer quality signal
 - Early spaghetti signal
 - Support instability signal
 
-The webcam model should update the existing risk score instead of replacing static pre-print prediction.
+The webcam model should update the existing risk score instead of replacing file-based pre-print prediction.
 
-### Phase 3: Multi-Modal Research
+### Phase 4: Multi-Modal Research
 
 Once enough data exists, experiment with:
 
@@ -242,5 +246,5 @@ Once enough data exists, experiment with:
 - Store large files outside the database.
 - Version every model used for prediction.
 - Save enough features and labels to make experiments reproducible.
-- Treat webcam analysis as risk updating, not only failure detection.
+- Treat webcam analysis as a future risk-update module, not the MVP core.
 - Keep MVP focused on the three primary failure types: first layer failure, layer shift, and support collapse.
