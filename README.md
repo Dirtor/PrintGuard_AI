@@ -1,6 +1,16 @@
 # PrintGuard_AI
 3D printing technology is widely used in education, prototyping, hobby manufacturing, and industrial production. However, one of the biggest challenges in FDM (Fused Deposition Modeling) printing is print failure.
 
+## Architecture Documents
+
+The project architecture has been expanded into separate design files:
+
+* [System Architecture](docs/architecture.md)
+* [API Design](docs/api-design.md)
+* [Data Model](docs/data-model.md)
+* [Development Roadmap](docs/roadmap.md)
+* [Security Notes](docs/security.md)
+
 Common failure types include:
 
 * First layer failure
@@ -725,4 +735,3 @@ The project demonstrates:
 * Real-world industrial AI concepts
 
 The final system aims to provide both educational value and research value for AI-assisted additive manufacturing.
-
