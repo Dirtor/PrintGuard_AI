@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrintGuard AI - 3D Printing Risk Prediction</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 48px 16px;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 48px;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #1f2937;
+        }
+
+        .header h1 .accent {
+            color: #2563eb;
+        }
+
+        .header .subtitle {
+            font-size: 1.5rem;
+            color: #4b5563;
+            margin-bottom: 16px;
+        }
+
+        .header .description {
+            font-size: 1.125rem;
+            color: #6b7280;
+            max-width: 640px;
+            margin: 0 auto;
+        }
+
+        /* Main Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 32px;
+            margin-bottom: 64px;
+        }
+
+        @media (max-width: 1024px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Cards */
+        .card {
+            background: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            padding: 32px;
+            border: 2px solid transparent;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .card-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        .card-header h2 {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #1f2937;
+        }
+
+        /* New Print Job Card */
+        .new-job-card {
+            border-color: #dbeafe;
+        }
+
+        .new-job-card .card-icon {
+            background-color: #dbeafe;
+            color: #2563eb;
+        }
+
+        /* Risk Report Card */
+        .risk-card {
+            border-color: #fed7aa;
+        }
+
+        .risk-card .card-icon {
+            background-color: #fed7aa;
+            color: #b45309;
+        }
+
+        /* Form */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 8px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #d1d5db;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #2563eb;
+        }
+
+        /* Form Grid */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .form-grid-full {
+            grid-column: 1 / -1;
+        }
+
+        @media (max-width: 640px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* File info display */
+        .file-info {
+            padding: 12px 16px;
+            background-color: #f0fdf4;
+            border: 1px solid #86efac;
+            border-radius: 0.5rem;
+            margin-top: 8px;
+            color: #166534;
+            font-size: 0.875rem;
+        }
+
+        /* Upload Box */
+        .upload-box {
+            border: 2px dashed #93c5fd;
+            border-radius: 0.5rem;
+            padding: 32px 16px;
+            text-align: center;
+            background-color: #f0f9ff;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 16px;
+        }
+
+        .upload-box:hover {
+            border-color: #2563eb;
+            background-color: #e0f2fe;
+        }
+
+        .upload-box .icon {
+            font-size: 2rem;
+            margin-bottom: 8px;
+        }
+
+        .upload-box .title {
+            font-weight: 500;
+            color: #1f2937;
+        }
+
+        .upload-box .subtitle {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        /* Button */
+        .btn {
+            width: 100%;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+            color: white;
+        }
+
+        .btn:hover:not(:disabled) {
+            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Job History */
+        .job-history {
+            margin-top: 32px;
+            padding-top: 32px;
+            border-top: 2px solid #e5e7eb;
+        }
+
+        .job-history h3 {
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 16px;
+        }
+
+        .job-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px;
+            background-color: #f9fafb;
+            border-radius: 0.5rem;
+            margin-bottom: 12px;
+        }
+
+        .job-item-info {
+            flex: 1;
+        }
+
+        .job-item-name {
+            font-weight: 500;
+            color: #1f2937;
+        }
+
+        .job-item-time {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        .job-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(37, 99, 235, 0.3);
+            border-radius: 50%;
+            border-top-color: #2563eb;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Risk Report Content */
+        .report-empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 48px 16px;
+            text-align: center;
+        }
+
+        .report-empty-icon {
+            font-size: 4rem;
+            color: #d1d5db;
+            margin-bottom: 16px;
+        }
+
+        .report-empty-title {
+            font-size: 1.125rem;
+            color: #6b7280;
+            font-weight: 500;
+        }
+
+        .report-empty-subtitle {
+            font-size: 0.875rem;
+            color: #9ca3af;
+            margin-top: 4px;
+        }
+
+        .report-content {
+            display: none;
+        }
+
+        .report-content.active {
+            display: block;
+        }
+
+        /* Report Sections */
+        .report-section {
+            margin-bottom: 24px;
+        }
+
+        .report-file-info {
+            padding: 16px;
+            background-color: #f9fafb;
+            border-radius: 0.5rem;
+        }
+
+        .report-file-label {
+            font-size: 0.875rem;
+            color: #6b7280;
+        }
+
+        .report-file-name {
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .report-file-time {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            margin-top: 4px;
+        }
+
+        /* Risk Score */
+        .risk-score-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .risk-score-label {
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .risk-score-value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .risk-score-value.low {
+            color: #16a34a;
+        }
+
+        .risk-score-value.medium {
+            color: #d97706;
+        }
+
+        .risk-score-value.high {
+            color: #dc2626;
+        }
+
+        .risk-progress {
+            width: 100%;
+            height: 12px;
+            background-color: #e5e7eb;
+            border-radius: 9999px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .risk-progress-bar {
+            height: 100%;
+            transition: all 0.3s;
+        }
+
+        .risk-progress-bar.low {
+            background-color: #16a34a;
+        }
+
+        .risk-progress-bar.medium {
+            background-color: #f59e0b;
+        }
+
+        .risk-progress-bar.high {
+            background-color: #dc2626;
+        }
+
+        .risk-scale {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #6b7280;
+            margin-top: 8px;
+        }
+
+        /* Risk Status */
+        .risk-status {
+            padding: 16px;
+            border-radius: 0.5rem;
+            border-left: 4px solid;
+            font-weight: 600;
+        }
+
+        .risk-status.low {
+            background-color: #dcfce7;
+            border-color: #22c55e;
+            color: #166534;
+        }
+
+        .risk-status.medium {
+            background-color: #fef3c7;
+            border-color: #f59e0b;
+            color: #92400e;
+        }
+
+        .risk-status.high {
+            background-color: #fee2e2;
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+
+        /* Failure Types */
+        .failure-types {
+            margin-bottom: 16px;
+        }
+
+        .failure-types-title {
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 12px;
+        }
+
+        .failure-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            background-color: #fee2e2;
+            border-radius: 0.5rem;
+            margin-bottom: 8px;
+            color: #7f1d1d;
+        }
+
+        .failure-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #ef4444;
+            flex-shrink: 0;
+        }
+
+        .cause-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 12px;
+            background-color: #fff7ed;
+            border-radius: 0.75rem;
+            margin-bottom: 10px;
+            color: #92400e;
+        }
+
+        .cause-icon {
+            width: 26px;
+            height: 26px;
+            border-radius: 0.5rem;
+            background-color: #fef3c7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #b45309;
+            flex-shrink: 0;
+        }
+
+        .cause-text {
+            font-size: 0.95rem;
+            color: #7c2d12;
+            line-height: 1.5;
+        }
+
+        /* Recommendations */
+        .recommendations {
+            margin-bottom: 16px;
+        }
+
+        .recommendations-title {
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 12px;
+        }
+
+        .recommendation-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px;
+            background-color: #eff6ff;
+            border-radius: 0.5rem;
+            margin-bottom: 8px;
+            color: #1f2937;
+        }
+
+        .recommendation-number {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background-color: #2563eb;
+            color: white;
+            font-weight: bold;
+            font-size: 0.875rem;
+            flex-shrink: 0;
+        }
+
+        /* Footer */
+        .footer {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding-top: 32px;
+            border-top: 1px solid #e5e7eb;
+            text-align: center;
+            color: #6b7280;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>PrintGuard <span class="accent">AI</span></h1>
+            <p class="subtitle">File-first 3D Printing Risk Prediction</p>
+            <p class="description">
+                Advanced machine learning platform for predicting print failures before they happen.
+                Upload your STL files or G-code to get intelligent risk analysis and optimization recommendations.
+            </p>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="grid">
+            <!-- New Print Job Card -->
+            <div class="card new-job-card">
+                <div class="card-header">
+                    <div class="card-icon">📤</div>
+                    <h2>New Print Job</h2>
+                </div>
+
+                <form id="jobForm" onsubmit="handleSubmitJob(event)">
+                    <div class="form-group form-grid-full">
+                        <label for="jobName">Job Name</label>
+                        <input 
+                            type="text" 
+                            id="jobName" 
+                            placeholder="e.g., Benchy Test, Phone Case v2"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="material">Material</label>
+                            <select id="material" required>
+                                <option value="">Select material...</option>
+                                <option value="PLA">PLA</option>
+                                <option value="ABS">ABS</option>
+                                <option value="PETG">PETG</option>
+                                <option value="TPU">TPU</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="nozzleTemp">Nozzle Temp (°C)</label>
+                            <input 
+                                type="number" 
+                                id="nozzleTemp" 
+                                placeholder="e.g., 200"
+                                min="150"
+                                max="300"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="bedTemp">Bed Temp (°C)</label>
+                            <input 
+                                type="number" 
+                                id="bedTemp" 
+                                placeholder="e.g., 60"
+                                min="20"
+                                max="150"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="printSpeed">Print Speed (mm/s)</label>
+                            <input 
+                                type="number" 
+                                id="printSpeed" 
+                                placeholder="e.g., 50"
+                                min="10"
+                                max="200"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="layerHeight">Layer Height (mm)</label>
+                            <input 
+                                type="number" 
+                                id="layerHeight" 
+                                placeholder="e.g., 0.2"
+                                min="0.1"
+                                max="0.4"
+                                step="0.05"
+                                required
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="supportDensity">Support Density (%)</label>
+                            <input 
+                                type="number" 
+                                id="supportDensity" 
+                                placeholder="e.g., 15"
+                                min="0"
+                                max="100"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="form-group form-grid-full">
+                        <label for="stlFile">STL File Upload</label>
+                        <div class="upload-box" onclick="document.getElementById('stlFile').click()">
+                            <div class="icon">📁</div>
+                            <div class="title">Drag & drop or click to upload STL file</div>
+                            <div class="subtitle">Supports .stl files only</div>
+                            <input 
+                                type="file" 
+                                id="stlFile" 
+                                accept=".stl"
+                                style="display: none;"
+                            >
+                        </div>
+                        <div id="fileInfo" class="file-info" style="display: none;"></div>
+                    </div>
+
+                    <button type="submit" class="btn" id="submitBtn">Analyze</button>
+                </form>
+
+                <!-- Job History -->
+                <div class="job-history" id="jobHistory" style="display: none;">
+                    <h3>Recent Jobs</h3>
+                    <div id="jobList"></div>
+                </div>
+            </div>
+
+            <!-- Risk Report Card -->
+            <div class="card risk-card">
+                <div class="card-header">
+                    <div class="card-icon">⚠️</div>
+                    <h2>Risk Report</h2>
+                </div>
+
+                <div id="reportEmpty" class="report-empty">
+                    <div class="report-empty-icon">⚠️</div>
+                    <div class="report-empty-title">No reports yet</div>
+                    <div class="report-empty-subtitle">Submit a print job to generate a risk analysis report</div>
+                </div>
+
+                <div id="reportContent" class="report-content">
+                    <div class="report-section">
+                        <div class="report-file-info">
+                            <div class="report-file-label">File</div>
+                            <div class="report-file-name" id="reportFileName"></div>
+                            <div class="report-file-time" id="reportTime"></div>
+                        </div>
+                    </div>
+
+                    <div class="report-section">
+                        <div class="risk-score-header">
+                            <span class="risk-score-label">Overall Risk Score</span>
+                            <span class="risk-score-value" id="riskScoreValue">--</span>
+                        </div>
+                        <div class="risk-progress">
+                            <div class="risk-progress-bar" id="riskProgressBar"></div>
+                        </div>
+                        <div class="risk-scale">
+                            <span>Low</span>
+                            <span>Medium</span>
+                            <span>High</span>
+                        </div>
+                    </div>
+
+                    <div class="report-section">
+                        <div class="risk-status" id="riskStatus"></div>
+                    </div>
+
+                    <div class="report-section">
+                        <div class="failure-types">
+                            <div class="failure-types-title">Potential Failure Types</div>
+                            <div id="failureTypesList"></div>
+                        </div>
+                    </div>
+
+                    <div class="report-section">
+                        <div class="failure-types">
+                            <div class="failure-types-title">Why this risk exists</div>
+                            <div id="failureCausesList"></div>
+                        </div>
+                    </div>
+
+                    <div class="report-section">
+                        <div class="recommendations">
+                            <div class="recommendations-title">Optimization Recommendations</div>
+                            <div id="recommendationsList"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+        <p>PrintGuard AI - Intelligent 3D Printing Risk Prediction • v0.1.0</p>
+    </div>
+
+    <script>
+        let jobs = [];
+        let reports = [];
+        let uploadedFile = null;
+
+        function calculateRisk({ material, nozzleTemp, bedTemp, printSpeed, layerHeight, supportDensity }) {
+            let score = 20;
+            const nozzle = Number(nozzleTemp);
+            const bed = Number(bedTemp);
+            const speed = Number(printSpeed);
+            const height = Number(layerHeight);
+            const support = Number(supportDensity);
+
+            if (speed > 100) {
+                score += 25;
+            } else if (speed > 80) {
+                score += 15;
+            }
+
+            if (bed < 50 && material === 'PLA') {
+                score += 20;
+            }
+            if (support < 10) {
+                score += 22;
+            }
+            if (height > 0.28) {
+                score += 18;
+            }
+            if (material === 'ABS') {
+                score += 12;
+            }
+            if (material === 'TPU') {
+                score += 15;
+            }
+            if (material === 'PETG' && bed < 70) {
+                score += 10;
+            }
+            if (nozzle < 180) {
+                score += 12;
+            }
+            if (height < 0.12) {
+                score += 8;
+            }
+            score = Math.min(100, Math.max(5, Math.round(score)));
+            return score;
+        }
+
+        function getFailureReasons(report) {
+            const reasons = [];
+            const material = report.material;
+            const nozzle = Number(report.nozzleTemp);
+            const bed = Number(report.bedTemp);
+            const speed = Number(report.printSpeed);
+            const height = Number(report.layerHeight);
+            const support = Number(report.supportDensity);
+
+            if (support < 10) {
+                reasons.push('Low support density may make overhangs unstable and increase collapse risk.');
+            } else if (support < 20) {
+                reasons.push('Support density is low for complex overhangs and may reduce part stability.');
+            }
+
+            if (speed > 100) {
+                reasons.push('Very high print speed can increase vibration, layer shifting, and mechanical error risk.');
+            } else if (speed > 80) {
+                reasons.push('Moderately high speed may still increase the chance of layer shift and poor detail.');
+            }
+
+            if (bed < 50 && material === 'PLA') {
+                reasons.push('PLA with bed temperature below 50°C is more likely to have poor first-layer adhesion.');
+            }
+
+            if (height > 0.28) {
+                reasons.push('Thicker layer heights reduce bonding area, making the print more prone to delamination.');
+            }
+
+            if (nozzle < 180) {
+                reasons.push('Nozzle temperature under 180°C may cause under-extrusion and weak inter-layer adhesion.');
+            }
+
+            if (material === 'ABS') {
+                reasons.push('ABS is sensitive to temperature fluctuations and may warp without an enclosure.');
+            }
+
+            if (material === 'TPU') {
+                reasons.push('TPU needs slower movement and careful feeding to avoid print distortion and stringing.');
+            }
+
+            if (material === 'PETG' && bed < 70) {
+                reasons.push('PETG benefits from a warmer bed to help adhesion and prevent first-layer curling.');
+            }
+
+            if (reasons.length === 0) {
+                reasons.push('Current parameters look balanced; verify the model for overhangs and thin sections before printing.');
+            }
+
+            return reasons;
+        }
+
+        function getRecommendations(report) {
+            const recommendations = [];
+            const material = report.material;
+            const nozzle = Number(report.nozzleTemp);
+            const bed = Number(report.bedTemp);
+            const speed = Number(report.printSpeed);
+            const height = Number(report.layerHeight);
+            const support = Number(report.supportDensity);
+
+            if (support < 10) {
+                recommendations.push('Increase support density to 15-25% for better overhang stability.');
+            } else if (support < 20) {
+                recommendations.push('Consider raising support density to reduce the risk of support failure.');
+            }
+
+            if (speed > 100) {
+                recommendations.push('Reduce print speed to below 100 mm/s to lower vibration and layer shift risk.');
+            } else if (speed > 80) {
+                recommendations.push('Lower print speed slightly to improve print stability and surface quality.');
+            }
+
+            if (bed < 50 && material === 'PLA') {
+                recommendations.push('Increase bed temperature to around 50-60°C for PLA to improve first-layer adhesion.');
+            }
+
+            if (height > 0.28) {
+                recommendations.push('Use a smaller layer height for stronger bonding and finer detail.');
+            }
+
+            if (nozzle < 180) {
+                recommendations.push('Raise nozzle temperature gradually until extrusion is smooth and consistent.');
+            }
+
+            if (material === 'ABS') {
+                recommendations.push('Print ABS with an enclosure and stable ambient temperature to reduce warping.');
+            }
+
+            if (material === 'TPU') {
+                recommendations.push('Slow down print speed and use a flexible filament profile for TPU.');
+            }
+
+            if (material === 'PETG' && bed < 70) {
+                recommendations.push('Set PETG bed temperature closer to 70-80°C for better adhesion.');
+            }
+
+            if (recommendations.length === 0) {
+                recommendations.push('Settings are generally solid. Monitor the first few layers and adjust if adhesion or support issues appear.');
+            }
+
+            return recommendations;
+        }
+
+        // Handle file selection for STL upload
+        document.getElementById('stlFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                if (!file.name.toLowerCase().endsWith('.stl')) {
+                    alert('Please select a .stl file');
+                    e.target.value = '';
+                    uploadedFile = null;
+                    document.getElementById('fileInfo').style.display = 'none';
+                    return;
+                }
+                uploadedFile = file;
+                const fileInfo = document.getElementById('fileInfo');
+                fileInfo.textContent = `✓ File selected: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+                fileInfo.style.display = 'block';
+            }
+        });
+
+        // Handle drag and drop for STL file
+        const uploadBox = document.querySelector('.upload-box');
+        if (uploadBox) {
+            uploadBox.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadBox.style.borderColor = '#2563eb';
+                uploadBox.style.backgroundColor = '#e0f2fe';
+            });
+            uploadBox.addEventListener('dragleave', (e) => {
+                uploadBox.style.borderColor = '#93c5fd';
+                uploadBox.style.backgroundColor = '#f0f9ff';
+            });
+            uploadBox.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadBox.style.borderColor = '#93c5fd';
+                uploadBox.style.backgroundColor = '#f0f9ff';
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    document.getElementById('stlFile').files = files;
+                    // Trigger change event manually since direct assignment doesn't trigger it
+                    const event = new Event('change', { bubbles: true });
+                    document.getElementById('stlFile').dispatchEvent(event);
+                }
+            });
+        }
+
+        function handleSubmitJob(event) {
+            event.preventDefault();
+            
+            // Get all form values
+            const jobName = document.getElementById('jobName').value.trim();
+            const material = document.getElementById('material').value;
+            const nozzleTemp = document.getElementById('nozzleTemp').value;
+            const bedTemp = document.getElementById('bedTemp').value;
+            const printSpeed = document.getElementById('printSpeed').value;
+            const layerHeight = document.getElementById('layerHeight').value;
+            const supportDensity = document.getElementById('supportDensity').value;
+
+            // Validate required fields
+            if (!jobName) {
+                alert('Please enter a job name');
+                return;
+            }
+            if (!material) {
+                alert('Please select a material');
+                return;
+            }
+            if (!nozzleTemp || !bedTemp || !printSpeed || !layerHeight || !supportDensity) {
+                alert('Please fill in all temperature and parameter fields');
+                return;
+            }
+            if (!uploadedFile) {
+                alert('Please select an STL file to upload');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Uploading & Processing...';
+
+            setTimeout(() => {
+                const newJob = {
+                    id: `JOB-${Date.now()}`,
+                    jobName: jobName,
+                    filename: uploadedFile.name,
+                    material: material,
+                    nozzleTemp: nozzleTemp,
+                    bedTemp: bedTemp,
+                    printSpeed: printSpeed,
+                    layerHeight: layerHeight,
+                    supportDensity: supportDensity,
+                    status: 'processing',
+                    uploadedAt: new Date().toLocaleString(),
+                    progress: Math.floor(Math.random() * 100),
+                };
+
+                jobs.unshift(newJob);
+                
+                // Reset form
+                document.getElementById('jobForm').reset();
+                uploadedFile = null;
+                document.getElementById('fileInfo').style.display = 'none';
+                
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Analyze';
+
+                updateJobHistory();
+
+                // Simulate job completion
+                setTimeout(() => {
+                    const jobIndex = jobs.findIndex(j => j.id === newJob.id);
+                    if (jobIndex !== -1) {
+                        jobs[jobIndex].status = 'completed';
+                    }
+
+                    const riskScore = calculateRisk({
+                        material,
+                        nozzleTemp,
+                        bedTemp,
+                        printSpeed,
+                        layerHeight,
+                        supportDensity,
+                    });
+
+                    const report = {
+                        id: `RPT-${Date.now()}`,
+                        jobId: newJob.id,
+                        jobName: jobName,
+                        filename: uploadedFile ? uploadedFile.name : newJob.filename,
+                        material: material,
+                        nozzleTemp: nozzleTemp,
+                        bedTemp: bedTemp,
+                        printSpeed: printSpeed,
+                        layerHeight: layerHeight,
+                        supportDensity: supportDensity,
+                        riskScore: riskScore,
+                        status: riskScore < 40 ? 'Low Risk' : riskScore < 70 ? 'Medium Risk' : 'High Risk',
+                        statusLevel: riskScore < 40 ? 'low' : riskScore < 70 ? 'medium' : 'high',
+                        failureTypes: [],
+                        failureReasons: [],
+                        recommendations: [],
+                        timestamp: new Date().toLocaleString(),
+                    };
+
+                    const reasons = getFailureReasons(report);
+                    const recs = getRecommendations(report);
+                    report.failureReasons = reasons;
+                    report.recommendations = recs;
+
+                    const failureTypes = new Set();
+                    if (Number(supportDensity) < 15) failureTypes.add('Support Collapse');
+                    if (Number(printSpeed) > 70 || Number(layerHeight) > 0.3) failureTypes.add('Layer Shift');
+                    if (Number(bedTemp) < 50 || Number(nozzleTemp) < 180) failureTypes.add('First Layer Failure');
+                    if (failureTypes.size === 0) {
+                        failureTypes.add('First Layer Failure');
+                        failureTypes.add('Layer Shift');
+                        failureTypes.add('Support Collapse');
+                    }
+                    report.failureTypes = Array.from(failureTypes);
+
+                    reports.unshift(report);
+                    updateJobHistory();
+                    displayReport(report);
+                }, 2000);
+            }, 500);
+        }
+
+        function updateJobHistory() {
+            const jobHistory = document.getElementById('jobHistory');
+            const jobList = document.getElementById('jobList');
+
+            if (jobs.length === 0) {
+                jobHistory.style.display = 'none';
+                jobList.innerHTML = '';
+                return;
+            }
+
+            jobHistory.style.display = 'block';
+            jobList.innerHTML = jobs.slice(0, 3).map(job => `
+                <div class="job-item">
+                    <div class="job-item-info">
+                        <div class="job-item-name">${job.jobName}</div>
+                        <div class="job-item-time">${job.uploadedAt}</div>
+                    </div>
+                    <div class="job-status" style="color: ${job.status === 'processing' ? '#2563eb' : '#16a34a'}">
+                        ${job.status === 'processing' ? `<span class="spinner"></span><span>${job.progress}%</span>` : '✓ Done'}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function displayReport(report) {
+            document.getElementById('reportEmpty').style.display = 'none';
+            document.getElementById('reportContent').classList.add('active');
+            
+            document.getElementById('reportFileName').textContent = report.jobName;
+            document.getElementById('reportTime').textContent = report.timestamp;
+            
+            const scoreValue = document.getElementById('riskScoreValue');
+            scoreValue.textContent = report.riskScore + '%';
+            scoreValue.className = 'risk-score-value ' + report.statusLevel;
+            
+            const progressBar = document.getElementById('riskProgressBar');
+            progressBar.className = 'risk-progress-bar ' + report.statusLevel;
+            progressBar.style.width = report.riskScore + '%';
+            
+            const riskStatus = document.getElementById('riskStatus');
+            riskStatus.className = 'risk-status ' + report.statusLevel;
+            riskStatus.textContent = report.status;
+            
+            document.getElementById('failureTypesList').innerHTML = report.failureTypes.map(type => `
+                <div class="failure-item">
+                    <div class="failure-dot"></div>
+                    <span>${type}</span>
+                </div>
+            `).join('');
+            
+            document.getElementById('failureCausesList').innerHTML = report.failureReasons.map((reason, idx) => `
+                <div class="cause-item">
+                    <div class="cause-icon">${idx + 1}</div>
+                    <div class="cause-text">${reason}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('recommendationsList').innerHTML = report.recommendations.map((rec, idx) => `
+                <div class="recommendation-item">
+                    <div class="recommendation-number">${idx + 1}</div>
+                    <span>${rec}</span>
+                </div>
+            `).join('');
+
+            // Add parameters section
+            const paramsSection = `
+                <div class="report-section">
+                    <div style="font-weight: 600; color: #1f2937; margin-bottom: 12px;">Print Parameters</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                        <div style="padding: 12px; background-color: #f3f4f6; border-radius: 0.5rem; font-size: 0.875rem;">
+                            <div style="color: #6b7280; margin-bottom: 4px;">Material</div>
+                            <div style="font-weight: 600; color: #1f2937;">${report.material}</div>
+                        </div>
+                        <div style="padding: 12px; background-color: #f3f4f6; border-radius: 0.5rem; font-size: 0.875rem;">
+                            <div style="color: #6b7280; margin-bottom: 4px;">Nozzle Temp</div>
+                            <div style="font-weight: 600; color: #1f2937;">${report.nozzleTemp}°C</div>
+                        </div>
+                        <div style="padding: 12px; background-color: #f3f4f6; border-radius: 0.5rem; font-size: 0.875rem;">
+                            <div style="color: #6b7280; margin-bottom: 4px;">Bed Temp</div>
+                            <div style="font-weight: 600; color: #1f2937;">${report.bedTemp}°C</div>
+                        </div>
+                        <div style="padding: 12px; background-color: #f3f4f6; border-radius: 0.5rem; font-size: 0.875rem;">
+                            <div style="color: #6b7280; margin-bottom: 4px;">Print Speed</div>
+                            <div style="font-weight: 600; color: #1f2937;">${report.printSpeed} mm/s</div>
+                        </div>
+                        <div style="padding: 12px; background-color: #f3f4f6; border-radius: 0.5rem; font-size: 0.875rem;">
+                            <div style="color: #6b7280; margin-bottom: 4px;">Layer Height</div>
+                            <div style="font-weight: 600; color: #1f2937;">${report.layerHeight} mm</div>
+                        </div>
+                        <div style="padding: 12px; background-color: #f3f4f6; border-radius: 0.5rem; font-size: 0.875rem;">
+                            <div style="color: #6b7280; margin-bottom: 4px;">Support Density</div>
+                            <div style="font-weight: 600; color: #1f2937;">${report.supportDensity}%</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Insert parameters section before recommendations if it exists
+            const recommendationsSection = document.querySelector('.recommendations');
+            if (recommendationsSection) {
+                recommendationsSection.parentElement.insertAdjacentHTML('beforebegin', paramsSection);
+            }
+        }
+    </script>
+</body>
+</html>

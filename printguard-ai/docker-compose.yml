@@ -1,0 +1,39 @@
+version: '3.9'
+
+services:
+  api:
+    image: printguard-ai-api
+    build:
+      context: ./services/api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./storage:/app/storage
+      - ./data:/app/data
+    depends_on:
+      - redis
+
+  worker:
+    image: printguard-ai-worker
+    build:
+      context: ./services/worker
+    depends_on:
+      - redis
+      - api
+    volumes:
+      - ./storage:/app/storage
+      - ./data:/app/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  web:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./apps/web:/app
+    ports:
+      - "3000:3000"
+    command: sh -c "yarn install && yarn dev --host 0.0.0.0"
