@@ -1,0 +1,5 @@
+
+# Large files and dependencies
+.node/
+oracleJdk-26.jdk/
+node_modules/
