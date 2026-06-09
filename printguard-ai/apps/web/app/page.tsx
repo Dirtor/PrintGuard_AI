@@ -3,30 +3,56 @@
 import { Upload, AlertCircle, CheckCircle2, Clock } from 'lucide-react'
 import { useState } from 'react'
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
+
 export default function Home() {
   const [jobs, setJobs] = useState<any[]>([])
   const [reports, setReports] = useState<any[]>([])
   const [fileName, setFileName] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  const handleNewJob = (e: React.FormEvent) => {
+  const handleNewJob = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!fileName.trim()) return
+    setErrorMessage(null)
+
+    if (!selectedFile) {
+      setErrorMessage('Please select a file to upload.')
+      return
+    }
 
     setUploading(true)
-    setTimeout(() => {
+
+    try {
+      const formData = new FormData()
+      formData.append('file', selectedFile)
+
+      const response = await fetch(`${API_BASE_URL}/upload/`, {
+        method: 'POST',
+        body: formData,
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.detail || 'Upload failed')
+      }
+
+      const data = await response.json()
+      const uploadedFilename = data.filename || selectedFile.name
+      const displayName = fileName.trim() ? fileName.trim() : uploadedFilename
       const newJob = {
         id: `JOB-${Date.now()}`,
-        filename: fileName,
+        filename: displayName,
         status: 'processing',
         uploadedAt: new Date().toLocaleString(),
         progress: Math.floor(Math.random() * 100),
       }
-      setJobs([newJob, ...jobs])
-      setFileName('')
-      setUploading(false)
 
-      // Simulate job completion
+      setJobs([newJob, ...jobs])
+      setSelectedFile(null)
+      setFileName('')
+
       setTimeout(() => {
         setJobs((prev) =>
           prev.map((job) =>
@@ -37,7 +63,7 @@ export default function Home() {
         const report = {
           id: `RPT-${Date.now()}`,
           jobId: newJob.id,
-          filename: fileName,
+          filename: uploadedFilename,
           riskScore: Math.floor(Math.random() * 100),
           status: ['Low Risk', 'Medium Risk', 'High Risk'][
             Math.floor(Math.random() * 3)
@@ -50,9 +76,13 @@ export default function Home() {
           ],
           timestamp: new Date().toLocaleString(),
         }
-        setReports([report, ...reports])
+        setReports((prev) => [report, ...prev])
       }, 2000)
-    }, 500)
+    } catch (error: any) {
+      setErrorMessage(error.message || 'Upload failed')
+    } finally {
+      setUploading(false)
+    }
   }
 
   return (
@@ -98,15 +128,31 @@ export default function Home() {
               />
             </div>
 
-            <div className="border-2 border-dashed border-blue-300 rounded-lg p-8 text-center hover:border-blue-500 transition cursor-pointer bg-blue-50">
-              <Upload className="w-8 h-8 text-blue-500 mx-auto mb-2" />
-              <p className="text-gray-600 font-medium">Drag & drop or click to upload</p>
-              <p className="text-sm text-gray-500 mt-1">Supports STL, G-code, PNG/JPG</p>
+            <div>
+              <label htmlFor="file-upload" className="block text-sm font-medium text-gray-700 mb-2">
+                Select a File
+              </label>
+              <input
+                id="file-upload"
+                type="file"
+                accept=".stl,.gcode,.png,.jpg,.jpeg"
+                onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+                className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200"
+              />
+              {selectedFile && (
+                <p className="mt-2 text-sm text-gray-600">Selected file: {selectedFile.name}</p>
+              )}
             </div>
+
+            {errorMessage && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {errorMessage}
+              </div>
+            )}
 
             <button
               type="submit"
-              disabled={!fileName.trim() || uploading}
+              disabled={!selectedFile || uploading}
               className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white py-3 px-6 rounded-lg font-semibold hover:from-blue-700 hover:to-cyan-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {uploading ? 'Uploading...' : 'Submit Print Job'}
