@@ -53,12 +53,19 @@ rsync -avz --delete \
   --exclude '__pycache__' \
   "${ROOT_DIR}/" "${SSH_TARGET}:${REMOTE_DIR}/"
 
-echo "==> Starting services..."
+COMPOSE_UP_FLAGS="-d"
+if [[ "${BUILD_ON_SERVER:-1}" == "1" ]]; then
+  COMPOSE_UP_FLAGS="--build -d"
+else
+  COMPOSE_UP_FLAGS="--no-build -d"
+fi
+
+echo "==> Starting services (BUILD_ON_SERVER=${BUILD_ON_SERVER:-1})..."
 ssh "${SSH_TARGET}" bash -s <<REMOTE_DEPLOY
 set -euo pipefail
 cd "${REMOTE_DIR}"
 mkdir -p storage/uploads storage/frames storage/gcode storage/reports
-docker compose -f docker-compose.prod.yml --env-file deploy/.env.production up -d --build
+docker compose -f docker-compose.prod.yml --env-file deploy/.env.production up ${COMPOSE_UP_FLAGS}
 docker compose -f docker-compose.prod.yml ps
 REMOTE_DEPLOY
 

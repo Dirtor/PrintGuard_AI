@@ -16,9 +16,6 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: printguard-ai
 
     env:
       DEPLOY_HOST: 47.84.225.91
@@ -29,6 +26,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Build Docker images
+        working-directory: printguard-ai
+        env:
+          NEXT_PUBLIC_API_BASE_URL: ${{ env.DEPLOY_URL }}
+        run: |
+          docker build -f deploy/Dockerfile.api -t printguard-ai-api:latest .
+          docker build -f deploy/Dockerfile.worker -t printguard-ai-worker:latest .
+          docker build -f deploy/Dockerfile.web \
+            --build-arg NEXT_PUBLIC_API_BASE_URL="${NEXT_PUBLIC_API_BASE_URL}" \
+            -t printguard-ai-web:latest .
+
       - name: Setup SSH
         uses: webfactory/ssh-agent@v0.9.0
         with:
@@ -38,6 +46,7 @@ jobs:
         run: ssh-keyscan -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
 
       - name: Create production env file
+        working-directory: printguard-ai
         run: |
           cat > deploy/.env.production <<EOF
           NEXT_PUBLIC_API_BASE_URL=${DEPLOY_URL}
@@ -46,11 +55,24 @@ jobs:
           EOF
           sed -i 's/^[[:space:]]*//' deploy/.env.production
 
+      - name: Load images on server
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          docker save \
+            printguard-ai-api:latest \
+            printguard-ai-worker:latest \
+            printguard-ai-web:latest \
+            | gzip \
+            | ssh "${SSH_USER}@${DEPLOY_HOST}" 'gunzip | docker load'
+
       - name: Deploy to server
+        working-directory: printguard-ai
         env:
           SERVER_IP: ${{ env.DEPLOY_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           REMOTE_DIR: ${{ env.DEPLOY_PATH }}
+          BUILD_ON_SERVER: "0"
         run: bash deploy/deploy.sh
 
       - name: Verify deployment
