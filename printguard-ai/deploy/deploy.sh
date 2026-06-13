@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SERVER_IP="${SERVER_IP:-47.84.225.91}"
+SSH_USER="${SSH_USER:-root}"
+SSH_TARGET="${SSH_USER}@${SERVER_IP}"
+REMOTE_DIR="${REMOTE_DIR:-/opt/printguard-ai}"
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+
+echo "==> Deploying PrintGuard AI to ${SSH_TARGET}:${REMOTE_DIR}"
+
+echo "==> Checking SSH connection..."
+ssh -o BatchMode=yes -o ConnectTimeout=10 "${SSH_TARGET}" "echo SSH OK"
+
+echo "==> Ensuring Docker is installed on server..."
+ssh "${SSH_TARGET}" bash -s <<'REMOTE_BOOTSTRAP'
+set -euo pipefail
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Installing Docker..."
+  curl -fsSL https://get.docker.com | sh
+  systemctl enable docker
+  systemctl start docker
+fi
+if ! docker compose version >/dev/null 2>&1; then
+  echo "Docker Compose plugin not found. Install Docker CE with compose plugin."
+  exit 1
+fi
+REMOTE_BOOTSTRAP
+
+echo "==> Syncing project files..."
+ssh "${SSH_TARGET}" "mkdir -p ${REMOTE_DIR}"
+rsync -avz --delete \
+  --exclude '.venv' \
+  --exclude '.node' \
+  --exclude 'node_modules' \
+  --exclude 'apps/web/.next' \
+  --exclude 'apps/web/node_modules' \
+  --exclude '.git' \
+  --exclude '*.log' \
+  --exclude '__pycache__' \
+  "${ROOT_DIR}/" "${SSH_TARGET}:${REMOTE_DIR}/"
+
+echo "==> Starting services..."
+ssh "${SSH_TARGET}" bash -s <<REMOTE_DEPLOY
+set -euo pipefail
+cd "${REMOTE_DIR}"
+mkdir -p storage/uploads storage/frames storage/gcode storage/reports
+docker compose -f docker-compose.prod.yml --env-file deploy/.env.production up -d --build
+docker compose -f docker-compose.prod.yml ps
+REMOTE_DEPLOY
+
+echo ""
+echo "Deployment complete!"
+echo "  Frontend: http://${SERVER_IP}/"
+echo "  API docs: http://${SERVER_IP}/docs"
+echo ""
+echo "Verify health:"
+curl -sf "http://${SERVER_IP}/" >/dev/null && echo "  Frontend: OK" || echo "  Frontend: check manually"
+curl -sf "http://${SERVER_IP}/docs" >/dev/null && echo "  API: OK" || echo "  API: check manually"

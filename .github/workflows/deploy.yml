@@ -1,0 +1,51 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: printguard-ai
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Add server to known hosts
+        run: ssh-keyscan -H "${{ vars.DEPLOY_HOST || '47.84.225.91' }}" >> ~/.ssh/known_hosts
+
+      - name: Create production env file
+        run: |
+          cat > deploy/.env.production <<EOF
+          NEXT_PUBLIC_API_BASE_URL=${{ vars.DEPLOY_URL || 'http://47.84.225.91' }}
+          CORS_ORIGINS=${{ vars.DEPLOY_URL || 'http://47.84.225.91' }}
+          SECRET_KEY=${{ secrets.SECRET_KEY }}
+          EOF
+
+      - name: Deploy to server
+        env:
+          SERVER_IP: ${{ vars.DEPLOY_HOST || '47.84.225.91' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          REMOTE_DIR: ${{ vars.DEPLOY_PATH || '/opt/printguard-ai' }}
+        run: bash deploy/deploy.sh
+
+      - name: Verify deployment
+        run: |
+          URL="${{ vars.DEPLOY_URL || 'http://47.84.225.91' }}"
+          curl -sf "${URL}/" >/dev/null
+          curl -sf "${URL}/docs" >/dev/null

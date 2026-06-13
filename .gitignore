@@ -3,3 +3,8 @@
 .node/
 oracleJdk-26.jdk/
 node_modules/
+.venv/
+printguard-ai/.venv/
+printguard-ai/deploy/.env.production
+printguard-ai/deploy/_remote_deploy.py
+printguard-ai/storage/
