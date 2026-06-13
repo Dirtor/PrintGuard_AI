@@ -12,9 +12,22 @@ echo "==> Deploying PrintGuard AI to ${SSH_TARGET}:${REMOTE_DIR}"
 echo "==> Checking SSH connection..."
 ssh -o BatchMode=yes -o ConnectTimeout=10 "${SSH_TARGET}" "echo SSH OK"
 
-echo "==> Ensuring Docker is installed on server..."
+echo "==> Ensuring server prerequisites..."
 ssh "${SSH_TARGET}" bash -s <<'REMOTE_BOOTSTRAP'
 set -euo pipefail
+if ! command -v rsync >/dev/null 2>&1; then
+  echo "Installing rsync..."
+  if command -v dnf >/dev/null 2>&1; then
+    dnf install -y rsync
+  elif command -v yum >/dev/null 2>&1; then
+    yum install -y rsync
+  elif command -v apt-get >/dev/null 2>&1; then
+    apt-get update && apt-get install -y rsync
+  else
+    echo "Cannot install rsync: no supported package manager found."
+    exit 1
+  fi
+fi
 if ! command -v docker >/dev/null 2>&1; then
   echo "Installing Docker..."
   curl -fsSL https://get.docker.com | sh

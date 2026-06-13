@@ -44,6 +44,7 @@ jobs:
           CORS_ORIGINS=${DEPLOY_URL}
           SECRET_KEY=${{ secrets.SECRET_KEY }}
           EOF
+          sed -i 's/^[[:space:]]*//' deploy/.env.production
 
       - name: Deploy to server
         env:
