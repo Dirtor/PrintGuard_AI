@@ -10,12 +10,20 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: printguard-ai
+
+    env:
+      DEPLOY_HOST: 47.84.225.91
+      DEPLOY_URL: http://47.84.225.91
+      DEPLOY_PATH: /opt/printguard-ai
 
     steps:
       - name: Checkout
@@ -27,25 +35,24 @@ jobs:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
       - name: Add server to known hosts
-        run: ssh-keyscan -H "${{ vars.DEPLOY_HOST || '47.84.225.91' }}" >> ~/.ssh/known_hosts
+        run: ssh-keyscan -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
 
       - name: Create production env file
         run: |
           cat > deploy/.env.production <<EOF
-          NEXT_PUBLIC_API_BASE_URL=${{ vars.DEPLOY_URL || 'http://47.84.225.91' }}
-          CORS_ORIGINS=${{ vars.DEPLOY_URL || 'http://47.84.225.91' }}
+          NEXT_PUBLIC_API_BASE_URL=${DEPLOY_URL}
+          CORS_ORIGINS=${DEPLOY_URL}
           SECRET_KEY=${{ secrets.SECRET_KEY }}
           EOF
 
       - name: Deploy to server
         env:
-          SERVER_IP: ${{ vars.DEPLOY_HOST || '47.84.225.91' }}
+          SERVER_IP: ${{ env.DEPLOY_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          REMOTE_DIR: ${{ vars.DEPLOY_PATH || '/opt/printguard-ai' }}
+          REMOTE_DIR: ${{ env.DEPLOY_PATH }}
         run: bash deploy/deploy.sh
 
       - name: Verify deployment
         run: |
-          URL="${{ vars.DEPLOY_URL || 'http://47.84.225.91' }}"
-          curl -sf "${URL}/" >/dev/null
-          curl -sf "${URL}/docs" >/dev/null
+          curl -sf "${DEPLOY_URL}/" >/dev/null
+          curl -sf "${DEPLOY_URL}/docs" >/dev/null
