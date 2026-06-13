@@ -1,3 +1,3 @@
-def extract_gcode(file_path: str):
-    """Placeholder for G-code extraction task."""
-    return {"status": "extracted", "path": file_path}
+from services.worker.tasks.run_prediction import extract_gcode
+
+__all__ = ["extract_gcode"]

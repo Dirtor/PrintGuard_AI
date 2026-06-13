@@ -41,43 +41,47 @@ export default function Home() {
       const data = await response.json()
       const uploadedFilename = data.filename || selectedFile.name
       const displayName = fileName.trim() ? fileName.trim() : uploadedFilename
+      const savedPath = data.saved_path
+
+      const predictResponse = await fetch(`${API_BASE_URL}/predict/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          file_path: savedPath,
+          file_name: displayName,
+        }),
+      })
+
+      if (!predictResponse.ok) {
+        const predictError = await predictResponse.json()
+        throw new Error(predictError.detail || 'Prediction failed')
+      }
+
+      const prediction = await predictResponse.json()
       const newJob = {
-        id: `JOB-${Date.now()}`,
+        id: prediction.job_id,
         filename: displayName,
-        status: 'processing',
+        status: 'completed',
         uploadedAt: new Date().toLocaleString(),
-        progress: Math.floor(Math.random() * 100),
+        progress: 100,
       }
 
       setJobs([newJob, ...jobs])
       setSelectedFile(null)
       setFileName('')
 
-      setTimeout(() => {
-        setJobs((prev) =>
-          prev.map((job) =>
-            job.id === newJob.id ? { ...job, status: 'completed' } : job
-          )
-        )
-
-        const report = {
-          id: `RPT-${Date.now()}`,
-          jobId: newJob.id,
-          filename: uploadedFilename,
-          riskScore: Math.floor(Math.random() * 100),
-          status: ['Low Risk', 'Medium Risk', 'High Risk'][
-            Math.floor(Math.random() * 3)
-          ],
-          failureTypes: ['First Layer Failure', 'Layer Shift', 'Support Collapse'],
-          recommendations: [
-            'Increase nozzle temperature by 5°C',
-            'Reduce print speed by 10%',
-            'Add more support structures',
-          ],
-          timestamp: new Date().toLocaleString(),
-        }
-        setReports((prev) => [report, ...prev])
-      }, 2000)
+      const report = {
+        id: `RPT-${Date.now()}`,
+        jobId: prediction.job_id,
+        filename: uploadedFilename,
+        riskScore: prediction.risk_score,
+        status: prediction.status,
+        failureTypes: prediction.failure_types,
+        failureReasons: prediction.failure_reasons,
+        recommendations: prediction.recommendations,
+        timestamp: new Date().toLocaleString(),
+      }
+      setReports((prev) => [report, ...prev])
     } catch (error: any) {
       setErrorMessage(error.message || 'Upload failed')
     } finally {

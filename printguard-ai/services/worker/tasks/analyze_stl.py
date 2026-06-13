@@ -1,3 +1,3 @@
-def analyze_stl(file_path: str):
-    """Placeholder for STL analysis task."""
-    return {"status": "analyzed", "path": file_path}
+from services.worker.tasks.run_prediction import analyze_stl
+
+__all__ = ["analyze_stl"]
