@@ -82,6 +82,17 @@ jobs:
         run: bash deploy/deploy.sh
 
       - name: Verify deployment
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          curl -sf "${DEPLOY_URL}/" >/dev/null
-          curl -sf "${DEPLOY_URL}/docs" >/dev/null
+          for attempt in $(seq 1 30); do
+            if ssh "${SSH_USER}@${DEPLOY_HOST}" \
+              'curl -sf http://127.0.0.1/ >/dev/null && curl -sf http://127.0.0.1/docs >/dev/null'; then
+              echo "Health check passed (attempt ${attempt})"
+              exit 0
+            fi
+            echo "Waiting for services to become ready (${attempt}/30)..."
+            sleep 5
+          done
+          echo "Health check failed: services did not respond on the server within 150s"
+          exit 1

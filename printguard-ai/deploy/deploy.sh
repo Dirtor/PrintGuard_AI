@@ -74,6 +74,15 @@ echo "Deployment complete!"
 echo "  Frontend: http://${SERVER_IP}/"
 echo "  API docs: http://${SERVER_IP}/docs"
 echo ""
-echo "Verify health:"
-curl -sf "http://${SERVER_IP}/" >/dev/null && echo "  Frontend: OK" || echo "  Frontend: check manually"
-curl -sf "http://${SERVER_IP}/docs" >/dev/null && echo "  API: OK" || echo "  API: check manually"
+echo "Waiting for services to become ready..."
+for attempt in $(seq 1 30); do
+  if ssh "${SSH_TARGET}" \
+    'curl -sf http://127.0.0.1/ >/dev/null && curl -sf http://127.0.0.1/docs >/dev/null'; then
+    echo "  Health check: OK (attempt ${attempt})"
+    exit 0
+  fi
+  echo "  Health check: waiting (${attempt}/30)..."
+  sleep 5
+done
+echo "  Health check: services did not respond within 150s"
+exit 1
