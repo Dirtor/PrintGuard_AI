@@ -59,6 +59,11 @@ def train_baseline(
     )
 
     model = build_xgboost_model()
+    if getattr(model, "backend_name", "") != "xgboost":
+        raise RuntimeError(
+            "XGBoost is required for baseline training. "
+            "Ensure xgboost is installed (Linux/CI) or run training in GitHub Actions."
+        )
     model.fit(x_train, y_train)
 
     predictions = model.predict(x_test)

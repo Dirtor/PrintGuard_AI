@@ -26,6 +26,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Train baseline model
+        working-directory: printguard-ai
+        run: |
+          pip install -r requirements.txt
+          python -m services.ml.training.train_baseline
+
       - name: Build Docker images
         working-directory: printguard-ai
         env:
