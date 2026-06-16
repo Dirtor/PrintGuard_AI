@@ -8,3 +8,4 @@ printguard-ai/.venv/
 printguard-ai/deploy/.env.production
 printguard-ai/deploy/_remote_deploy.py
 printguard-ai/storage/
+printguard-ai/data/test/reports/
