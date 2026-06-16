@@ -18,7 +18,11 @@ def predict(request: PredictRequest):
     job_store.mark_running(job_id)
 
     try:
-        result = execute_prediction(request.file_path, job_id=job_id)
+        result = execute_prediction(
+            request.file_path,
+            job_id=job_id,
+            print_params=request.print_params.to_feature_dict(),
+        )
         job_store.complete(job_id, result)
     except FileNotFoundError as exc:
         job_store.fail(job_id, str(exc))

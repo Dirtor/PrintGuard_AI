@@ -4,10 +4,13 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
+from .print_params import PrintParams
+
 
 class PredictRequest(BaseModel):
     file_path: str = Field(..., description="Relative or absolute path returned by /upload/")
     file_name: Optional[str] = None
+    print_params: PrintParams = Field(..., description="User-selected slicer and print settings")
 
 
 class PredictResponse(BaseModel):

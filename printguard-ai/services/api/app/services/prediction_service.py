@@ -31,9 +31,13 @@ def resolve_storage_path(file_path: str) -> Path:
     return resolved
 
 
-def execute_prediction(file_path: str, job_id: str | None = None) -> dict:
+def execute_prediction(
+    file_path: str,
+    job_id: str | None = None,
+    print_params: dict | None = None,
+) -> dict:
     resolved = resolve_storage_path(file_path)
-    return run_prediction(str(resolved), job_id=job_id)
+    return run_prediction(str(resolved), job_id=job_id, print_params=print_params)
 
 
 def create_job_id() -> str:

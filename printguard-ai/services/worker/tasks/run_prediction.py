@@ -22,11 +22,18 @@ def extract_gcode(file_path: str) -> dict:
     return extract_gcode_features(file_path)
 
 
-def run_prediction(file_path: str, job_id: str | None = None) -> dict:
+def run_prediction(
+    file_path: str,
+    job_id: str | None = None,
+    print_params: dict | None = None,
+) -> dict:
     """End-to-end prediction pipeline: extract features, predict, explain."""
     path = Path(file_path)
     if not path.exists():
         raise FileNotFoundError(f"File not found: {file_path}")
+
+    if not print_params:
+        raise ValueError("print_params is required")
 
     suffix = path.suffix.lower()
     if suffix == ".stl":
@@ -36,7 +43,7 @@ def run_prediction(file_path: str, job_id: str | None = None) -> dict:
     else:
         raise ValueError(f"Unsupported file type for prediction: {suffix}")
 
-    feature_vector = build_feature_vector(raw_features)
+    feature_vector = build_feature_vector(raw_features, user_params=print_params)
     prediction = predict(feature_vector)
     explanation = explain_prediction(prediction, feature_vector)
 
@@ -46,6 +53,7 @@ def run_prediction(file_path: str, job_id: str | None = None) -> dict:
         "file_name": path.name,
         "source": raw_features.get("source", suffix.lstrip(".")),
         "extracted_features": raw_features,
+        "print_params": print_params,
         **prediction,
         **explanation,
         "status": prediction["status"],
