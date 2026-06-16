@@ -18,6 +18,7 @@ class PredictResponse(BaseModel):
     status: str
     risk_score: int
     failure_types: List[str]
+    failure_categories: List[str] = Field(default_factory=list)
     failure_reasons: List[str]
     recommendations: List[str]
     features: Dict[str, Any]

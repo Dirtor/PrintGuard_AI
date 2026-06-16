@@ -116,6 +116,7 @@ export default function Home() {
         riskScore: prediction.risk_score,
         status: prediction.status,
         failureTypes: prediction.failure_types,
+        failureCategories: prediction.failure_categories || [],
         failureReasons: prediction.failure_reasons,
         recommendations: prediction.recommendations,
         printParams: { ...printParams },
@@ -441,6 +442,22 @@ export default function Home() {
                   >
                     <p className="font-semibold text-gray-900">{report.status}</p>
                   </div>
+
+                  {report.failureCategories?.length > 0 && (
+                    <div>
+                      <p className="font-semibold text-gray-900 mb-3">Risk Categories</p>
+                      <div className="flex flex-wrap gap-2">
+                        {report.failureCategories.map((category: string, idx: number) => (
+                          <span
+                            key={idx}
+                            className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-sm font-medium"
+                          >
+                            {category}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <p className="font-semibold text-gray-900 mb-3">Potential Failure Types</p>
