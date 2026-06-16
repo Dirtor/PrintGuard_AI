@@ -38,7 +38,6 @@ const DEFAULT_PRINT_PARAMS: PrintParams = {
 export default function Home() {
   const [jobs, setJobs] = useState<any[]>([])
   const [reports, setReports] = useState<any[]>([])
-  const [fileName, setFileName] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [printParams, setPrintParams] = useState<PrintParams>(DEFAULT_PRINT_PARAMS)
   const [uploading, setUploading] = useState(false)
@@ -81,7 +80,6 @@ export default function Home() {
 
       const data = await response.json()
       const uploadedFilename = data.filename || selectedFile.name
-      const displayName = fileName.trim() ? fileName.trim() : uploadedFilename
       const savedPath = data.saved_path
 
       const predictResponse = await fetch(`${API_BASE_URL}/predict/`, {
@@ -89,7 +87,7 @@ export default function Home() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           file_path: savedPath,
-          file_name: displayName,
+          file_name: uploadedFilename,
           print_params: printParams,
         }),
       })
@@ -102,7 +100,7 @@ export default function Home() {
       const prediction = await predictResponse.json()
       const newJob = {
         id: prediction.job_id,
-        filename: displayName,
+        filename: uploadedFilename,
         status: 'completed',
         uploadedAt: new Date().toLocaleString(),
         progress: 100,
@@ -110,7 +108,6 @@ export default function Home() {
 
       setJobs([newJob, ...jobs])
       setSelectedFile(null)
-      setFileName('')
 
       const report = {
         id: `RPT-${Date.now()}`,
@@ -161,20 +158,6 @@ export default function Home() {
           </div>
 
           <form onSubmit={handleNewJob} className="space-y-6">
-            <div>
-              <label htmlFor="filename" className="block text-sm font-medium text-gray-700 mb-2">
-                File Name or Description
-              </label>
-              <input
-                id="filename"
-                type="text"
-                value={fileName}
-                onChange={(e) => setFileName(e.target.value)}
-                placeholder="e.g., benchy-model-v2, phone-case.stl"
-                className={inputClass}
-              />
-            </div>
-
             <div>
               <label htmlFor="file-upload" className="block text-sm font-medium text-gray-700 mb-2">
                 Select a File
