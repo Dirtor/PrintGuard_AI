@@ -15,7 +15,6 @@ Examples:
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import sys
 import time
@@ -28,6 +27,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from services.ml.training.dataset_io import clean_manufacturing_dataset, load_manufacturing_dataset, row_to_print_params
 from services.ml.training.train_baseline import compute_risk_score
 from services.worker.tasks.run_prediction import run_prediction
 
@@ -38,26 +38,30 @@ DEFAULT_REPORT = PROJECT_ROOT / "data" / "test" / "reports"
 
 
 def parse_uci_row(row: dict) -> tuple[dict, dict]:
-    """Convert a UCI CSV row into print_params and ground-truth labels."""
-    infill_pattern = row["infill_pattern"].strip().lower()
-    material = row["material"].strip().lower()
-    print_params = {
-        "layer_height": float(row["layer_height"]),
-        "wall_thickness": int(float(row["wall_thickness"])),
-        "infill_density": int(float(row["infill_density"])),
-        "infill_pattern": infill_pattern if infill_pattern in {"grid", "honeycomb"} else "grid",
-        "nozzle_temperature": int(float(row["nozzle_temperature"])),
-        "bed_temperature": int(float(row["bed_temperature"])),
-        "print_speed": int(float(row["print_speed"])),
-        "material": material if material in {"pla", "abs"} else "abs",
-        "fan_speed": int(float(row["fan_speed"])),
-    }
+    """Convert a manufacturing CSV row into print_params and ground-truth labels."""
+    series = pd.Series(
+        {
+            "layer_height": row["layer_height"],
+            "wall_thickness": row["wall_thickness"],
+            "infill_density": row["infill_density"],
+            "infill_pattern": row["infill_pattern"],
+            "nozzle_temperature": row["nozzle_temperature"],
+            "bed_temperature": row["bed_temperature"],
+            "print_speed": row["print_speed"],
+            "material": row["material"],
+            "fan_speed": row["fan_speed"],
+            "roughness": row.get("roughness", 0),
+            "tension_strenght": row.get("tension_strength", row.get("tension_strenght", 0)),
+            "elongation": row.get("elongation", 0),
+        }
+    )
+    print_params = row_to_print_params(series)
     labels = {
-        "roughness": float(row.get("roughness", 0)),
-        "tension_strenght": float(row.get("tension_strength", row.get("tension_strenght", 0))),
-        "elongation": float(row.get("elongation", 0)),
+        "roughness": float(series["roughness"]),
+        "tension_strenght": float(series["tension_strenght"]),
+        "elongation": float(series["elongation"]),
     }
-    labels["expected_risk"] = int(round(compute_risk_score(pd.Series(labels))))
+    labels["expected_risk"] = int(round(compute_risk_score(series)))
     return print_params, labels
 
 
@@ -148,9 +152,8 @@ def _multipart_encode(file_path: Path) -> tuple[bytes, str]:
 
 def run_uci(stl_path: Path, uci_path: Path, use_api: bool, base_url: str, limit: int | None) -> list[dict]:
     results: list[dict] = []
-    with uci_path.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle)
-        rows = list(reader)
+    df = clean_manufacturing_dataset(load_manufacturing_dataset(uci_path))
+    rows = df.to_dict(orient="records")
     if limit is not None:
         rows = rows[:limit]
 
@@ -201,10 +204,13 @@ def summarize_uci(results: list[dict]) -> dict:
     if not ok_rows:
         return {"count": 0}
     deltas = [row["risk_delta"] for row in ok_rows]
+    within_5 = sum(1 for delta in deltas if delta <= 5)
     return {
         "count": len(ok_rows),
         "mean_abs_delta": round(sum(deltas) / len(deltas), 2),
         "max_abs_delta": max(deltas),
+        "within_5_points": within_5,
+        "within_5_pct": round(100.0 * within_5 / len(deltas), 1),
         "failed": len(results) - len(ok_rows),
     }
 

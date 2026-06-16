@@ -8,5 +8,6 @@ if str(PROJECT_ROOT) not in sys.path:
 
 MODEL_PATH = PROJECT_ROOT / "data" / "processed" / "baseline_xgboost.joblib"
 PROCESSED_DATASET_PATH = PROJECT_ROOT / "data" / "processed" / "3d_printer_dataset.csv"
-RAW_DATASET_PATH = PROJECT_ROOT / "data" / "raw" / "data.csv"
+RAW_DATASET_PATH = PROJECT_ROOT / "data" / "raw" / "manufacturing.csv"
+LEGACY_RAW_DATASET_PATH = PROJECT_ROOT / "data" / "raw" / "data.csv"
 STORAGE_ROOT = PROJECT_ROOT / "storage"
