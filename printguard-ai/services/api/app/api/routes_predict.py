@@ -40,6 +40,7 @@ def predict(request: PredictRequest):
         risk_score=result["risk_score"],
         failure_types=result["failure_types"],
         failure_categories=result.get("failure_categories", []),
+        failure_analysis=result.get("failure_analysis", []),
         failure_reasons=result["failure_reasons"],
         recommendations=result["recommendations"],
         features=result["features"],

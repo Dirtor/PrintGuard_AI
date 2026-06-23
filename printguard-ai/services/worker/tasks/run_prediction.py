@@ -4,7 +4,7 @@ from pathlib import Path
 
 from services.ml.features.gcode import extract_gcode_features
 from services.ml.features.geometry import extract_geometry_features
-from services.ml.features.slicer_params import build_feature_vector
+from services.ml.features.slicer_params import METADATA_KEYS, build_feature_vector
 from services.ml.inference.explainer import explain_prediction
 from services.ml.inference.predictor import predict
 
@@ -44,8 +44,9 @@ def run_prediction(
         raise ValueError(f"Unsupported file type for prediction: {suffix}")
 
     feature_vector = build_feature_vector(raw_features, user_params=print_params)
-    prediction = predict(feature_vector)
-    explanation = explain_prediction(prediction, feature_vector)
+    geometry_context = {k: raw_features[k] for k in METADATA_KEYS if k in raw_features}
+    prediction = predict(feature_vector, context=geometry_context)
+    explanation = explain_prediction(prediction, {**feature_vector, **geometry_context})
 
     return {
         "job_id": job_id,

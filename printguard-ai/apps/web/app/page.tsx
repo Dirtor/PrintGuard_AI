@@ -117,6 +117,7 @@ export default function Home() {
         status: prediction.status,
         failureTypes: prediction.failure_types,
         failureCategories: prediction.failure_categories || [],
+        failureAnalysis: prediction.failure_analysis || [],
         failureReasons: prediction.failure_reasons,
         recommendations: prediction.recommendations,
         printParams: { ...printParams },
@@ -460,16 +461,59 @@ export default function Home() {
                   )}
 
                   <div>
-                    <p className="font-semibold text-gray-900 mb-3">Potential Failure Types</p>
-                    <div className="space-y-2">
-                      {report.failureTypes.map((failureType: string, idx: number) => (
-                        <div key={idx} className="flex items-center gap-2 p-2 bg-red-50 rounded">
-                          <div className="w-2 h-2 rounded-full bg-red-500" />
-                          <span className="text-gray-700">{failureType}</span>
+                    <p className="font-semibold text-gray-900 mb-3">Failure Mode Analysis</p>
+                    <div className="space-y-3">
+                      {(report.failureAnalysis?.length > 0
+                        ? report.failureAnalysis
+                        : report.failureTypes.map((type: string) => ({ type, category: '', likelihood: 0, reason: '', recommendation: '' }))
+                      ).map((item: { type: string; category?: string; likelihood?: number; reason?: string; recommendation?: string }, idx: number) => (
+                        <div key={idx} className="p-4 bg-red-50 rounded-lg border border-red-100">
+                          <div className="flex items-start justify-between gap-3 mb-2">
+                            <div className="flex items-center gap-2">
+                              <div className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0" />
+                              <span className="font-medium text-gray-900">{item.type}</span>
+                            </div>
+                            {item.likelihood ? (
+                              <span className="text-xs font-semibold text-red-700 bg-red-100 px-2 py-0.5 rounded-full flex-shrink-0">
+                                {item.likelihood}% likely
+                              </span>
+                            ) : null}
+                          </div>
+                          {item.category ? (
+                            <p className="text-xs text-amber-700 mb-2 ml-4">{item.category}</p>
+                          ) : null}
+                          {item.likelihood ? (
+                            <div className="ml-4 mb-2 h-1.5 bg-red-100 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-red-500 rounded-full"
+                                style={{ width: `${item.likelihood}%` }}
+                              />
+                            </div>
+                          ) : null}
+                          {item.reason ? (
+                            <p className="text-sm text-gray-600 ml-4 mb-1">{item.reason}</p>
+                          ) : null}
+                          {item.recommendation ? (
+                            <p className="text-sm text-blue-700 ml-4">{item.recommendation}</p>
+                          ) : null}
                         </div>
                       ))}
                     </div>
                   </div>
+
+                  {report.failureReasons?.length > 0 && (
+                    <div>
+                      <p className="font-semibold text-gray-900 mb-3">Why This Risk Exists</p>
+                      <div className="space-y-2">
+                        {report.failureReasons.map((reason: string, idx: number) => (
+                          <div key={idx} className="flex items-start gap-2 p-2 bg-amber-50 rounded">
+                            <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                            <span className="text-sm text-gray-700">{reason}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <p className="font-semibold text-gray-900 mb-3">Optimization Recommendations</p>

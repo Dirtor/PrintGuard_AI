@@ -13,12 +13,22 @@ class PredictRequest(BaseModel):
     print_params: PrintParams = Field(..., description="User-selected slicer and print settings")
 
 
+class FailureAnalysisItem(BaseModel):
+    type: str
+    type_id: str
+    category: str
+    likelihood: int
+    reason: str
+    recommendation: str
+
+
 class PredictResponse(BaseModel):
     job_id: str
     status: str
     risk_score: int
     failure_types: List[str]
     failure_categories: List[str] = Field(default_factory=list)
+    failure_analysis: List[FailureAnalysisItem] = Field(default_factory=list)
     failure_reasons: List[str]
     recommendations: List[str]
     features: Dict[str, Any]

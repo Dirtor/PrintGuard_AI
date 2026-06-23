@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from packages.shared.failure_types import (
-    CATEGORY_LABELS,
     FAILURE_CATEGORY,
     FailureCategory,
     FailureType,
     category_label,
     failure_label,
 )
+from services.ml.inference.failure_guidance import guidance_for_failure
 
 
 def _layer_height_mm(features: dict) -> float:
@@ -31,6 +31,8 @@ def _score_rules(features: dict, risk_score: float) -> list[tuple[int, FailureTy
     speed = int(features.get("print_speed", 40))
     infill = int(features.get("infill_density", 79))
     fan = int(features.get("fan_speed", 25))
+    complexity = str(features.get("complexity", "low")).lower()
+    triangle_count = int(features.get("triangle_count", 0))
 
     scored: list[tuple[int, FailureType]] = []
 
@@ -57,6 +59,8 @@ def _score_rules(features: dict, risk_score: float) -> list[tuple[int, FailureTy
         add(70, FailureType.WARPING)
     if nozzle > 245 and fan < 40:
         add(60, FailureType.CURLING)
+    if fan > 80 and material == "abs":
+        add(72, FailureType.WARPING)
 
     # Layer bonding
     if layer_height > 0.28:
@@ -96,7 +100,7 @@ def _score_rules(features: dict, risk_score: float) -> list[tuple[int, FailureTy
     if infill < 30:
         add(55, FailureType.POOR_TOP_SURFACE)
 
-    # Geometry
+    # Geometry (parameters)
     if infill < 20:
         add(85, FailureType.SUPPORT_FAILURE)
         add(80, FailureType.POOR_BRIDGING)
@@ -106,6 +110,16 @@ def _score_rules(features: dict, risk_score: float) -> list[tuple[int, FailureTy
         add(60, FailureType.POOR_BRIDGING)
     if layer_height > 0.26 and speed > 55:
         add(58, FailureType.OVERHANG_SAG)
+
+    # Geometry (STL metadata)
+    if complexity == "high" or triangle_count > 100_000:
+        add(68, FailureType.SUPPORT_FAILURE)
+        add(62, FailureType.POOR_BRIDGING)
+        add(58, FailureType.RINGING)
+        add(52, FailureType.OVERHANG_SAG)
+    elif complexity == "medium" or triangle_count > 20_000:
+        add(48, FailureType.POOR_BRIDGING)
+        add(45, FailureType.OVERHANG_SAG)
 
     # Equipment
     if nozzle < 175:
@@ -120,60 +134,77 @@ def _score_rules(features: dict, risk_score: float) -> list[tuple[int, FailureTy
     return scored
 
 
-def _default_failures(risk_score: float) -> list[FailureType]:
+def _default_failures(risk_score: float) -> list[tuple[int, FailureType]]:
     if risk_score >= 70:
         return [
-            FailureType.WARPING,
-            FailureType.DELAMINATION,
-            FailureType.LAYER_SHIFT,
+            (75, FailureType.WARPING),
+            (72, FailureType.DELAMINATION),
+            (68, FailureType.LAYER_SHIFT),
         ]
     if risk_score >= 40:
         return [
-            FailureType.POOR_FIRST_LAYER,
-            FailureType.POOR_BRIDGING,
-            FailureType.STRINGING,
+            (60, FailureType.POOR_FIRST_LAYER),
+            (55, FailureType.POOR_BRIDGING),
+            (52, FailureType.STRINGING),
         ]
     return [
-        FailureType.POOR_FIRST_LAYER,
-        FailureType.POOR_TOP_SURFACE,
+        (45, FailureType.POOR_FIRST_LAYER),
+        (40, FailureType.POOR_TOP_SURFACE),
     ]
 
 
-def infer_failure_types(features: dict, risk_score: float, max_items: int = 6) -> list[str]:
+def _merge_scores(scored: list[tuple[int, FailureType]]) -> dict[FailureType, int]:
+    merged: dict[FailureType, int] = {}
+    for score, failure in scored:
+        merged[failure] = max(merged.get(failure, 0), score)
+    return merged
+
+
+def analyze_failures(
+    features: dict,
+    risk_score: float,
+    max_items: int = 8,
+) -> list[dict]:
+    """Build structured failure analysis with likelihood, reason, and recommendation."""
+    scored = _score_rules(features, risk_score)
+    if not scored:
+        merged = dict(_default_failures(risk_score))
+    else:
+        merged = _merge_scores(scored)
+
+    ranked = sorted(merged.items(), key=lambda item: item[1], reverse=True)[:max_items]
+    analysis: list[dict] = []
+
+    for failure, score in ranked:
+        guidance = guidance_for_failure(failure, features)
+        analysis.append(
+            {
+                "type": failure_label(failure),
+                "type_id": failure.value,
+                "category": category_label(FAILURE_CATEGORY[failure]),
+                "likelihood": int(min(95, max(25, score))),
+                "reason": guidance["reason"],
+                "recommendation": guidance["recommendation"],
+            }
+        )
+
+    return analysis
+
+
+def infer_failure_types(features: dict, risk_score: float, max_items: int = 8) -> list[str]:
     """Infer ranked human-readable failure types from print parameters."""
-    scored = _score_rules(features, risk_score)
-    if not scored:
-        return [failure_label(item) for item in _default_failures(risk_score)]
-
-    scored.sort(key=lambda item: item[0], reverse=True)
-    seen_categories: set[FailureCategory] = set()
-    labels: list[str] = []
-
-    for _, failure in scored:
-        category = FAILURE_CATEGORY[failure]
-        label = failure_label(failure)
-        if category in seen_categories and label in labels:
-            continue
-        if label in labels:
-            continue
-        labels.append(label)
-        seen_categories.add(category)
-        if len(labels) >= max_items:
-            break
-
-    return labels
+    return [item["type"] for item in analyze_failures(features, risk_score, max_items)]
 
 
-def infer_failure_categories(features: dict, risk_score: float, max_items: int = 4) -> list[str]:
+def infer_failure_categories(features: dict, risk_score: float, max_items: int = 6) -> list[str]:
     """Return primary failure categories for the predicted failure modes."""
-    scored = _score_rules(features, risk_score)
-    if not scored:
+    analysis = analyze_failures(features, risk_score, max_items=max_items * 2)
+    if not analysis:
         return [category_label(FailureCategory.ADHESION)]
 
-    scored.sort(key=lambda item: item[0], reverse=True)
     categories: list[str] = []
-    for _, failure in scored:
-        label = category_label(FAILURE_CATEGORY[failure])
+    for item in analysis:
+        label = item["category"]
         if label not in categories:
             categories.append(label)
         if len(categories) >= max_items:
