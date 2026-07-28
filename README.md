@@ -19,12 +19,12 @@ The project is intentionally focused on prediction from model and print files fi
 
 ## Architecture Documents
 
-- [System Architecture](docs/architecture.md)
-- [API Design](docs/api-design.md)
-- [Data Model](docs/data-model.md)
-- [Development Roadmap](docs/roadmap.md)
-- [Literature Review](docs/literature-review.md)
-- [Security Notes](docs/security.md)
+- [System Architecture](docs/architecture/system.md)
+- [API Design](docs/product/api-design.md)
+- [Data Model](docs/product/data-model.md)
+- [Development Roadmap](docs/product/roadmap.md)
+- [Literature Review](docs/research/literature-review.md)
+- [Security Notes](docs/development/security.md)
 
 ## Project Goal
 
