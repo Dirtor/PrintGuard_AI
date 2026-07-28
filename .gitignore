@@ -1,11 +1,26 @@
+# Dependencies and generated environments
+**/node_modules/
+**/.venv/
+**/__pycache__/
+*.py[cod]
 
-# Large files and dependencies
-.node/
-oracleJdk-26.jdk/
-node_modules/
-.venv/
-printguard-ai/.venv/
+# Framework and build output
+**/.next/
+**/build/
+**/dist/
+*.log
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Project runtime state
 printguard-ai/deploy/.env.production
 printguard-ai/deploy/_remote_deploy.py
 printguard-ai/storage/
 printguard-ai/data/test/reports/
+
+# Local SDKs and toolchains
+.node/
+oracleJdk-26.jdk/

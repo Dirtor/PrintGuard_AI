@@ -25,8 +25,8 @@ Run:
 ```bash
 git ls-files | awk '
   /(^|\/)\.venv\// { venv++ }
-  /(^|\/)\.next\// { next++ }
-  END { printf "venv=%d next=%d\n", venv, next }
+  /(^|\/)\.next\// { next_count++ }
+  END { printf "venv=%d next=%d\n", venv, next_count }
 '
 ```
 
