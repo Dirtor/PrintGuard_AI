@@ -524,8 +524,8 @@ Run:
 ```bash
 ruby -e '
 missing = []
-`git ls-files "*.md"`.lines(chomp: true).each do |file|
-  body = File.read(file)
+`git ls-files -z "*.md"`.split("\0").each do |file|
+  body = File.read(file).gsub(/```.*?```/m, "")
   body.scan(/\[[^\]]*\]\(([^)]+)\)/).flatten.each do |raw|
     target = raw.split(/\s+/, 2).first.to_s.delete_prefix("<").delete_suffix(">")
     next if target.empty? || target.start_with?("#", "http:", "https:", "mailto:")

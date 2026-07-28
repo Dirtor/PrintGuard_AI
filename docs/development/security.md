@@ -17,16 +17,20 @@ OBJECT_STORAGE_SECRET_KEY=
 
 Production deployments should use a managed secret store.
 
-## 2. Existing Credential Risk
+## 2. Exposed Credential Follow-Up
 
-The current repository contains a Java snippet with a hardcoded Google OAuth token in the file named `PrintGuard AI`. That token should be considered exposed.
+The obsolete Java snippet containing a hardcoded Google OAuth bearer token has
+been removed from the current tree. The token must still be considered exposed
+because earlier Git commits retain the file.
 
-Recommended action:
+Required follow-up:
 
-1. Revoke the exposed token in Google Cloud.
-2. Replace hardcoded credentials with environment variables or application default credentials.
-3. Remove secrets from future commits.
-4. If the repository must be public, consider rewriting history after rotating the secret.
+1. The token owner must revoke or rotate the exposed token in Google.
+2. New credentials must come from environment variables, application default
+   credentials, or a managed secret store.
+3. History rewriting, if required, must be handled as a separate coordinated
+   operation because every collaborator would need to rebase or clone again.
+4. Secret scanning should remain enabled for future pushes.
 
 ## 3. File Upload Safety
 
