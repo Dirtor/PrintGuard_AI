@@ -31,3 +31,5 @@ Mechanical prediction (`ModelRouter`) requires trained joblib artifacts under `s
 4. On the host (`/opt/printguard-ai`), rebuild with `docker compose --env-file deploy/.env.production -f docker-compose.prod.yml build api web` then `up -d`. Recreate nginx if upstream resolution needs refresh; keep the existing `deploy/nginx.conf` (Docker DNS `resolver`).
 
 `deploy/Dockerfile.api` copies `storage/models/` into the image; compose also bind-mounts `./storage`, so host-synced models are what the live container sees.
+
+**Host notes (Aliyun 896Mi):** prune unused container images before rebuilds if disk is near full (`podman image prune -af`). Next.js `npm run build` needs ~2G swap on this host. Keep `deploy/nginx.conf` with Docker DNS `resolver` — do not replace with static upstreams.
