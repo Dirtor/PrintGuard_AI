@@ -25,8 +25,8 @@ def build_summary(material: str, details: list[dict], meta: dict) -> dict:
         level = "medium"
     else:
         level = "low"
-    confidence = sum(r2s) / len(r2s) if r2s else 0.0
-    confidence = max(0.0, min(1.0, confidence))
+    mean_r2 = sum(r2s) / len(r2s) if r2s else 0.0
+    confidence = min(1.0, mean_r2) if mean_r2 > 0 else 0.5
     return {
         "confidence": round(confidence, 3),
         "risk_level": level,

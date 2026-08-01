@@ -15,7 +15,20 @@ def test_risk_level_high_when_many_points():
     s = build_summary("pla", details, meta)
     assert s["risk_level"] == "high"
     assert 1 <= len(s["risk_points"]) <= 3
-    assert 0.0 <= s["confidence"] <= 1.0
+    assert s["confidence"] == 0.9
+
+
+def test_confidence_floors_at_half_when_r2_non_positive():
+    details = [
+        {"metric": "tensile_strength", "value": 10.0, "status": "ok", "r2": -0.2, "model": "knn"},
+        {"metric": "hardness", "value": 10.0, "status": "ok", "r2": -0.1, "model": "extra_trees"},
+    ]
+    meta = {
+        "tensile_strength": {"reference": {"low": 40, "high": 70}},
+        "hardness": {"reference": {"low": 70, "high": 90}},
+    }
+    s = build_summary("pla", details, meta)
+    assert s["confidence"] == 0.5
 
 
 def test_router_predicts_pla(tmp_path=None):
