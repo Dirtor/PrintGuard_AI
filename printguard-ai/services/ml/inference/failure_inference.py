@@ -168,7 +168,7 @@ def analyze_failures(
     """Build structured failure analysis with likelihood, reason, and recommendation."""
     scored = _score_rules(features, risk_score)
     if not scored:
-        merged = dict(_default_failures(risk_score))
+        merged = _merge_scores(_default_failures(risk_score))
     else:
         merged = _merge_scores(scored)
 
