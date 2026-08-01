@@ -1,0 +1,15 @@
+.venv
+.node
+node_modules
+apps/web/.next
+apps/web/node_modules
+*.log
+__pycache__
+*.pyc
+.pytest_cache
+.cursor
+storage/uploads/*
+storage/frames/*
+storage/gcode/*
+storage/reports/*
+deploy/.env.production

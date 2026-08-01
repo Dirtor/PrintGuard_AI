@@ -1,0 +1,7 @@
+layer_height;wall_thickness;infill_density;infill_pattern;nozzle_temperature;bed_temperature;print_speed;material;fan_speed;roughness;tension_strenght;elongation
+0.2;2;89;grid;220;60;40;abs;0;25;181;20
+0.1;2;79;honeycomb;225;65;40;abs;25;32;161;40
+0.2;2;79;grid;230;70;40;abs;50;40;88;80
+0.3;2;47;honeycomb;240;75;40;abs;75;68;105;0
+0.4;2;69;grid;250;80;40;abs;100;92;57;0
+0.12;1;55;grid;200;60;50;pla;60;20;90;12
