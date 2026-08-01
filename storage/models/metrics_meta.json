@@ -1,0 +1,278 @@
+{
+  "pla": {
+    "load_at_peak": {
+      "unit": "N",
+      "label": "Load at Peak",
+      "r2": {
+        "knn": -0.16731942946334022,
+        "extra_trees": -0.8432621349878622,
+        "gradient_boosting": -1.0884258811043162,
+        "random_forest": -0.47009057551650885,
+        "decision_tree": -1.4917802760176802
+      },
+      "reference": {
+        "low": 3387.5,
+        "high": 4473.52
+      }
+    },
+    "tensile_strength": {
+      "unit": "MPa",
+      "label": "Tensile Strength",
+      "r2": {
+        "knn": -0.05064642198912306,
+        "extra_trees": -0.38855717949798585,
+        "gradient_boosting": -0.7178700244331707,
+        "random_forest": -0.49494817930324614,
+        "decision_tree": -1.2825675056687686
+      },
+      "reference": {
+        "low": 22.0,
+        "high": 33.9
+      }
+    },
+    "reduction_area": {
+      "unit": "%",
+      "label": "Reduction Area",
+      "r2": {
+        "knn": -0.9601003130817463,
+        "extra_trees": -1.9743561328062214,
+        "gradient_boosting": -5.068166382717935,
+        "random_forest": -1.3993265166072637,
+        "decision_tree": -7.556254430323952
+      },
+      "reference": {
+        "low": 6.86,
+        "high": 11.28
+      }
+    },
+    "elongation": {
+      "unit": "%",
+      "label": "Elongation",
+      "r2": {
+        "knn": -1.1784630355022743,
+        "extra_trees": -0.7783367326562869,
+        "gradient_boosting": -0.9673333762489948,
+        "random_forest": -0.6615952915493658,
+        "decision_tree": -2.992932070426167
+      },
+      "reference": {
+        "low": 1.6,
+        "high": 2.99
+      }
+    },
+    "hardness": {
+      "unit": "Shore D",
+      "label": "Hardness",
+      "r2": {
+        "knn": -0.7493564437164656,
+        "extra_trees": -1.1216649691691853,
+        "gradient_boosting": -0.7518832638256483,
+        "random_forest": -0.2641203400647527,
+        "decision_tree": -1.4673375979952061
+      },
+      "reference": {
+        "low": 76.88,
+        "high": 80.69
+      }
+    },
+    "impact": {
+      "unit": "kJ/m^2",
+      "label": "Impact",
+      "r2": {
+        "knn": -1.040475919776884,
+        "extra_trees": -1.3919531695120273,
+        "gradient_boosting": -2.472940068291818,
+        "random_forest": -1.672107011967892,
+        "decision_tree": -5.297992772498254
+      },
+      "reference": {
+        "low": 17.43,
+        "high": 23.58
+      }
+    }
+  },
+  "abs": {
+    "load_at_peak": {
+      "unit": "N",
+      "label": "Load at Peak",
+      "r2": {
+        "knn": -2.299203038321809,
+        "extra_trees": -3.1843074967497516,
+        "gradient_boosting": -4.935990899502043,
+        "random_forest": -2.934126746765593,
+        "decision_tree": -6.550134232791807
+      },
+      "reference": {
+        "low": 3236.36,
+        "high": 3785.12
+      }
+    },
+    "tensile_strength": {
+      "unit": "MPa",
+      "label": "Tensile Strength",
+      "r2": {
+        "knn": -0.27857073722385445,
+        "extra_trees": -0.057200197697059085,
+        "gradient_boosting": -2.53167999373167,
+        "random_forest": -0.51551219227459,
+        "decision_tree": -5.1643219904072035
+      },
+      "reference": {
+        "low": 11.6,
+        "high": 30.31
+      }
+    },
+    "reduction_area": {
+      "unit": "%",
+      "label": "Reduction Area",
+      "r2": {
+        "knn": -0.37403681187367027,
+        "extra_trees": -0.3136404276653516,
+        "gradient_boosting": -0.6086694017585003,
+        "random_forest": -0.45039590184207956,
+        "decision_tree": -2.8388092927250907
+      },
+      "reference": {
+        "low": 4.23,
+        "high": 11.99
+      }
+    },
+    "elongation": {
+      "unit": "%",
+      "label": "Elongation",
+      "r2": {
+        "knn": -0.13471943124290858,
+        "extra_trees": 0.21524716433294247,
+        "gradient_boosting": -0.032535336533126166,
+        "random_forest": -0.09733159129567684,
+        "decision_tree": -1.1224674601663869
+      },
+      "reference": {
+        "low": 0.88,
+        "high": 3.24
+      }
+    },
+    "hardness": {
+      "unit": "Shore D",
+      "label": "Hardness",
+      "r2": {
+        "knn": -2.089505301170766,
+        "extra_trees": -3.7634687341363695,
+        "gradient_boosting": -3.370161176391428,
+        "random_forest": -2.978686325880264,
+        "decision_tree": -4.562402106783752
+      },
+      "reference": {
+        "low": 73.34,
+        "high": 77.4
+      }
+    },
+    "impact": {
+      "unit": "kJ/m^2",
+      "label": "Impact",
+      "r2": {
+        "knn": -1.1199450814561465,
+        "extra_trees": -1.0833806981420104,
+        "gradient_boosting": -1.518814214301328,
+        "random_forest": -1.2569057070402554,
+        "decision_tree": -3.026254426014906
+      },
+      "reference": {
+        "low": 17.34,
+        "high": 24.44
+      }
+    }
+  },
+  "petg": {
+    "load_at_peak": {
+      "unit": "N",
+      "label": "Load at Peak",
+      "r2": {
+        "knn": -0.5006221625372778,
+        "extra_trees": -0.8487083520859089,
+        "gradient_boosting": -1.133854402572,
+        "random_forest": -0.5614658429641068,
+        "decision_tree": -2.068134692307795
+      },
+      "reference": {
+        "low": 3513.62,
+        "high": 3879.06
+      }
+    },
+    "tensile_strength": {
+      "unit": "MPa",
+      "label": "Tensile Strength",
+      "r2": {
+        "knn": -4.147035286169236,
+        "extra_trees": -5.050470644911991,
+        "gradient_boosting": -5.835431627264193,
+        "random_forest": -5.558286540570548,
+        "decision_tree": -11.838288557729998
+      },
+      "reference": {
+        "low": 30.64,
+        "high": 32.6
+      }
+    },
+    "reduction_area": {
+      "unit": "%",
+      "label": "Reduction Area",
+      "r2": {
+        "knn": -2.112755374298847,
+        "extra_trees": -4.878462324268185,
+        "gradient_boosting": -5.708765618196766,
+        "random_forest": -3.735071596088327,
+        "decision_tree": -5.685291990549332
+      },
+      "reference": {
+        "low": 6.05,
+        "high": 12.66
+      }
+    },
+    "elongation": {
+      "unit": "%",
+      "label": "Elongation",
+      "r2": {
+        "knn": -0.30083353999686435,
+        "extra_trees": -0.4291690149676299,
+        "gradient_boosting": -0.7303041322840935,
+        "random_forest": -0.35965902398414035,
+        "decision_tree": -1.8963101308977712
+      },
+      "reference": {
+        "low": 2.83,
+        "high": 4.89
+      }
+    },
+    "hardness": {
+      "unit": "Shore D",
+      "label": "Hardness",
+      "r2": {
+        "knn": -0.25598174092449677,
+        "extra_trees": -0.4020122056854899,
+        "gradient_boosting": -0.6143089219015799,
+        "random_forest": -0.3735605463733542,
+        "decision_tree": -0.8369715137890145
+      },
+      "reference": {
+        "low": 69.0,
+        "high": 76.0
+      }
+    },
+    "impact": {
+      "unit": "kJ/m^2",
+      "label": "Impact",
+      "r2": {
+        "knn": -0.2083017736367106,
+        "extra_trees": -0.25099135971410846,
+        "gradient_boosting": -1.053887666507975,
+        "random_forest": -0.12541143689480938,
+        "decision_tree": -1.5457442027540793
+      },
+      "reference": {
+        "low": 18.44,
+        "high": 25.42
+      }
+    }
+  }
+}

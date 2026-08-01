@@ -12,4 +12,5 @@ storage/uploads/*
 storage/frames/*
 storage/gcode/*
 storage/reports/*
+storage/models/**/*.joblib
 deploy/.env.production

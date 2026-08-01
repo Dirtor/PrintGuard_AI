@@ -1,0 +1,26 @@
+{
+  "pla": {
+    "load_at_peak": "knn",
+    "tensile_strength": "knn",
+    "reduction_area": "gradient_boosting",
+    "elongation": "gradient_boosting",
+    "hardness": "extra_trees",
+    "impact": "gradient_boosting"
+  },
+  "abs": {
+    "load_at_peak": "extra_trees",
+    "tensile_strength": "extra_trees",
+    "reduction_area": "gradient_boosting",
+    "elongation": "gradient_boosting",
+    "hardness": "extra_trees",
+    "impact": "gradient_boosting"
+  },
+  "petg": {
+    "load_at_peak": "gradient_boosting",
+    "tensile_strength": "gradient_boosting",
+    "reduction_area": "gradient_boosting",
+    "elongation": "gradient_boosting",
+    "hardness": "knn",
+    "impact": "gradient_boosting"
+  }
+}
