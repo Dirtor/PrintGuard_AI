@@ -2,10 +2,14 @@
 
 import { Upload, AlertCircle, CheckCircle2, Clock } from 'lucide-react'
 import { useState } from 'react'
+import {
+  RiskReportPanel,
+  type MechanicalReport,
+} from '../components/RiskReportPanel'
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
 
-type Material = 'pla' | 'abs'
+type Material = 'pla' | 'abs' | 'petg'
 type InfillPattern = 'grid' | 'honeycomb'
 
 interface PrintParams {
@@ -23,6 +27,7 @@ interface PrintParams {
 const MATERIAL_PRESETS: Record<Material, Pick<PrintParams, 'nozzle_temperature' | 'bed_temperature' | 'fan_speed'>> = {
   pla: { nozzle_temperature: 210, bed_temperature: 60, fan_speed: 100 },
   abs: { nozzle_temperature: 240, bed_temperature: 90, fan_speed: 0 },
+  petg: { nozzle_temperature: 235, bed_temperature: 80, fan_speed: 50 },
 }
 
 const DEFAULT_PRINT_PARAMS: PrintParams = {
@@ -38,6 +43,7 @@ const DEFAULT_PRINT_PARAMS: PrintParams = {
 export default function Home() {
   const [jobs, setJobs] = useState<any[]>([])
   const [reports, setReports] = useState<any[]>([])
+  const [mechanical, setMechanical] = useState<MechanicalReport | null>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [printParams, setPrintParams] = useState<PrintParams>(DEFAULT_PRINT_PARAMS)
   const [uploading, setUploading] = useState(false)
@@ -108,6 +114,7 @@ export default function Home() {
 
       setJobs([newJob, ...jobs])
       setSelectedFile(null)
+      setMechanical(prediction.mechanical ?? null)
 
       const report = {
         id: `RPT-${Date.now()}`,
@@ -119,6 +126,7 @@ export default function Home() {
         failureCategories: prediction.failure_categories || [],
         failureReasons: prediction.failure_reasons,
         recommendations: prediction.recommendations,
+        mechanical: prediction.mechanical ?? null,
         printParams: { ...printParams },
         timestamp: new Date().toLocaleString(),
       }
@@ -129,6 +137,12 @@ export default function Home() {
       setUploading(false)
     }
   }
+
+  const latestReport = reports[0] ?? null
+  const panelReport: MechanicalReport | null =
+    mechanical ?? latestReport?.mechanical ?? null
+  const showLegacyFallback =
+    Boolean(latestReport) && !panelReport && !uploading
 
   const inputClass =
     'w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition text-sm'
@@ -196,6 +210,7 @@ export default function Home() {
                   >
                     <option value="pla">PLA</option>
                     <option value="abs">ABS</option>
+                    <option value="petg">PETG</option>
                   </select>
                 </div>
 
@@ -373,144 +388,56 @@ export default function Home() {
             <h2 className="text-2xl font-bold text-gray-900">Risk Report</h2>
           </div>
 
-          {reports.length > 0 ? (
-            <div className="space-y-6">
-              {reports.slice(0, 1).map((report) => (
-                <div key={report.id} className="space-y-6">
+          {(latestReport || uploading) && (
+            <div className="space-y-4 mb-6">
+              {latestReport && (
+                <>
                   <div className="p-4 bg-gray-50 rounded-lg">
                     <p className="text-sm text-gray-600">File</p>
-                    <p className="font-semibold text-gray-900">{report.filename}</p>
-                    <p className="text-xs text-gray-500 mt-1">{report.timestamp}</p>
+                    <p className="font-semibold text-gray-900">{latestReport.filename}</p>
+                    <p className="text-xs text-gray-500 mt-1">{latestReport.timestamp}</p>
                   </div>
 
-                  {report.printParams && (
+                  {latestReport.printParams && (
                     <div className="p-4 bg-blue-50 rounded-lg">
                       <p className="font-semibold text-gray-900 mb-2">Print Settings Used</p>
                       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-gray-700">
-                        <span>Material: {String(report.printParams.material).toUpperCase()}</span>
-                        <span>Layer: {report.printParams.layer_height} mm</span>
-                        <span>Speed: {report.printParams.print_speed} mm/s</span>
-                        <span>Infill: {report.printParams.infill_density}%</span>
-                        <span>Nozzle: {report.printParams.nozzle_temperature}°C</span>
-                        <span>Bed: {report.printParams.bed_temperature}°C</span>
+                        <span>Material: {String(latestReport.printParams.material).toUpperCase()}</span>
+                        <span>Layer: {latestReport.printParams.layer_height} mm</span>
+                        <span>Speed: {latestReport.printParams.print_speed} mm/s</span>
+                        <span>Infill: {latestReport.printParams.infill_density}%</span>
+                        <span>Nozzle: {latestReport.printParams.nozzle_temperature}°C</span>
+                        <span>Bed: {latestReport.printParams.bed_temperature}°C</span>
                       </div>
                     </div>
                   )}
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <p className="font-semibold text-gray-900">Overall Risk Score</p>
-                      <span
-                        className={`text-3xl font-bold ${
-                          report.riskScore < 40
-                            ? 'text-green-600'
-                            : report.riskScore < 70
-                              ? 'text-amber-600'
-                              : 'text-red-600'
-                        }`}
-                      >
-                        {report.riskScore}%
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                      <div
-                        className={`h-full transition-all ${
-                          report.riskScore < 40
-                            ? 'bg-green-500'
-                            : report.riskScore < 70
-                              ? 'bg-amber-500'
-                              : 'bg-red-500'
-                        }`}
-                        style={{ width: `${report.riskScore}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-xs text-gray-500 mt-2">
-                      <span>Low</span>
-                      <span>Medium</span>
-                      <span>High</span>
-                    </div>
-                  </div>
-
-                  <div
-                    className={`p-4 rounded-lg ${
-                      report.riskScore < 40
-                        ? 'bg-green-50 border-l-4 border-green-500'
-                        : report.riskScore < 70
-                          ? 'bg-amber-50 border-l-4 border-amber-500'
-                          : 'bg-red-50 border-l-4 border-red-500'
-                    }`}
-                  >
-                    <p className="font-semibold text-gray-900">{report.status}</p>
-                  </div>
-
-                  {report.failureCategories?.length > 0 && (
-                    <div>
-                      <p className="font-semibold text-gray-900 mb-3">Risk Categories</p>
-                      <div className="flex flex-wrap gap-2">
-                        {report.failureCategories.map((category: string, idx: number) => (
-                          <span
-                            key={idx}
-                            className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-sm font-medium"
-                          >
-                            {category}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <p className="font-semibold text-gray-900 mb-3">Potential Failure Types</p>
-                    <div className="space-y-2">
-                      {report.failureTypes.map((failureType: string, idx: number) => (
-                        <div key={idx} className="flex items-center gap-2 p-2 bg-red-50 rounded">
-                          <div className="w-2 h-2 rounded-full bg-red-500" />
-                          <span className="text-gray-700">{failureType}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="font-semibold text-gray-900 mb-3">Optimization Recommendations</p>
-                    <div className="space-y-2">
-                      {report.recommendations.map((rec: string, idx: number) => (
-                        <div key={idx} className="flex items-start gap-3 p-3 bg-blue-50 rounded">
-                          <div className="w-6 h-6 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold flex-shrink-0">
-                            {idx + 1}
-                          </div>
-                          <p className="text-gray-700 pt-0.5">{rec}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {reports.length > 1 && (
-                <div className="pt-6 border-t-2 border-gray-200">
-                  <p className="text-sm font-semibold text-gray-600 mb-3">Report History</p>
-                  <div className="space-y-2">
-                    {reports.slice(1, 3).map((report) => (
-                      <div
-                        key={report.id}
-                        className="flex items-center justify-between p-3 bg-gray-50 rounded text-sm"
-                      >
-                        <span className="text-gray-700">{report.filename}</span>
-                        <span className="text-gray-500">{report.timestamp}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                </>
               )}
             </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <AlertCircle className="w-16 h-16 text-gray-300 mb-4" />
-              <p className="text-lg text-gray-500 font-medium">No reports yet</p>
-              <p className="text-gray-400 text-sm mt-1">
-                Submit a print job to generate a risk analysis report
-              </p>
+          )}
+
+          <RiskReportPanel
+            loading={uploading}
+            report={panelReport}
+            legacyReasons={
+              showLegacyFallback ? latestReport?.failureReasons : undefined
+            }
+          />
+
+          {reports.length > 1 && (
+            <div className="pt-6 mt-6 border-t-2 border-gray-200">
+              <p className="text-sm font-semibold text-gray-600 mb-3">Report History</p>
+              <div className="space-y-2">
+                {reports.slice(1, 3).map((report) => (
+                  <div
+                    key={report.id}
+                    className="flex items-center justify-between p-3 bg-gray-50 rounded text-sm"
+                  >
+                    <span className="text-gray-700">{report.filename}</span>
+                    <span className="text-gray-500">{report.timestamp}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
