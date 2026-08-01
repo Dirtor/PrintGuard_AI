@@ -8,8 +8,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[4]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from services.api.ml.router import ModelRouter
 from services.ml.paths import STORAGE_ROOT
 from services.worker.tasks.run_prediction import run_prediction
+
+LEVEL_SCORE = {"low": 25, "medium": 55, "high": 85}
 
 
 def resolve_storage_path(file_path: str) -> Path:
@@ -38,6 +41,58 @@ def execute_prediction(
 ) -> dict:
     resolved = resolve_storage_path(file_path)
     return run_prediction(str(resolved), job_id=job_id, print_params=print_params)
+
+
+def _status_for_score(risk_score: int) -> str:
+    if risk_score < 40:
+        return "Low Risk"
+    if risk_score < 70:
+        return "Medium Risk"
+    return "High Risk"
+
+
+def attach_mechanical(result: dict, print_params: dict) -> dict:
+    """Run ModelRouter and merge mechanical summary into legacy predict fields.
+
+    Raises FileNotFoundError when no mechanical models are available.
+    """
+    material = str(print_params["material"]).lower()
+    report = ModelRouter().predict(material, print_params)
+    summary = report["summary"]
+    risk_score = LEVEL_SCORE[summary["risk_level"]]
+
+    risk_points = list(summary.get("risk_points") or [])
+    failure_reasons = list(
+        dict.fromkeys(risk_points + list(result.get("failure_reasons") or []))
+    )
+    if not failure_reasons:
+        failure_reasons = ["No major mechanical risk flags"]
+
+    recommendations = list(
+        dict.fromkeys(
+            [
+                "Review detailed mechanical report for metric-level predictions",
+                "Models auto-selected by material",
+                *list(result.get("recommendations") or []),
+            ]
+        )
+    )
+
+    existing_model = result.get("model") or "unknown"
+    if "mechanical-router-v1" in existing_model:
+        model = existing_model
+    else:
+        model = f"{existing_model}+mechanical-router-v1"
+
+    return {
+        **result,
+        "risk_score": risk_score,
+        "status": _status_for_score(risk_score),
+        "failure_reasons": failure_reasons,
+        "recommendations": recommendations,
+        "model": model,
+        "mechanical": report,
+    }
 
 
 def create_job_id() -> str:

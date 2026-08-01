@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -13,6 +13,28 @@ class PredictRequest(BaseModel):
     print_params: PrintParams = Field(..., description="User-selected slicer and print settings")
 
 
+class MechanicalDetail(BaseModel):
+    metric: str
+    label: str
+    value: Optional[float] = None
+    unit: str
+    model: str
+    r2: Optional[float] = None
+    status: Literal["ok", "unavailable"]
+
+
+class MechanicalSummary(BaseModel):
+    confidence: float
+    risk_level: Literal["low", "medium", "high"]
+    risk_points: List[str]
+
+
+class MechanicalReport(BaseModel):
+    material: str
+    summary: MechanicalSummary
+    details: List[MechanicalDetail]
+
+
 class PredictResponse(BaseModel):
     job_id: str
     status: str
@@ -23,6 +45,7 @@ class PredictResponse(BaseModel):
     recommendations: List[str]
     features: Dict[str, Any]
     model: str
+    mechanical: Optional[MechanicalReport] = None
 
 
 class JobResponse(BaseModel):

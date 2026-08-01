@@ -1,0 +1,103 @@
+from unittest.mock import patch
+
+from services.api.app.schemas.print_params import PrintParams
+from services.api.app.schemas.predict import MechanicalReport, PredictResponse
+from services.api.app.services.prediction_service import attach_mechanical
+
+
+def test_print_params_material_includes_petg():
+    field = PrintParams.__fields__["material"]
+    assert "petg" in field.type_.__args__
+
+
+def test_predict_response_has_optional_mechanical():
+    assert "mechanical" in PredictResponse.__fields__
+    assert PredictResponse.__fields__["mechanical"].outer_type_ is MechanicalReport or (
+        PredictResponse.__fields__["mechanical"].allow_none is True
+    )
+
+
+def test_attach_mechanical_merges_risk_and_keeps_failure_types():
+    base = {
+        "status": "High Risk",
+        "risk_score": 90,
+        "failure_types": ["Warping"],
+        "failure_categories": ["thermal"],
+        "failure_reasons": ["Existing reason"],
+        "recommendations": ["Existing rec"],
+        "features": {"layer_height": 0.2},
+        "model": "baseline_xgboost",
+    }
+    report = {
+        "material": "pla",
+        "summary": {
+            "confidence": 0.8,
+            "risk_level": "medium",
+            "risk_points": ["Tensile strength below typical PLA range"],
+        },
+        "details": [
+            {
+                "metric": "tensile_strength",
+                "label": "Tensile Strength",
+                "value": 20.0,
+                "unit": "MPa",
+                "model": "knn",
+                "r2": 0.8,
+                "status": "ok",
+            }
+        ],
+    }
+    with patch(
+        "services.api.app.services.prediction_service.ModelRouter"
+    ) as router_cls:
+        router_cls.return_value.predict.return_value = report
+        out = attach_mechanical(
+            base,
+            {
+                "layer_height": 0.2,
+                "wall_thickness": 2,
+                "infill_density": 20,
+                "infill_pattern": "grid",
+                "print_speed": 50,
+                "nozzle_temperature": 210,
+                "bed_temperature": 60,
+                "fan_speed": 100,
+                "material": "pla",
+            },
+        )
+
+    assert out["risk_score"] == 55
+    assert out["status"] == "Medium Risk"
+    assert out["failure_types"] == ["Warping"]
+    assert out["failure_reasons"][0] == "Tensile strength below typical PLA range"
+    assert "Existing reason" in out["failure_reasons"]
+    assert "mechanical-router-v1" in out["model"]
+    assert out["mechanical"]["summary"]["risk_level"] == "medium"
+    MechanicalReport.parse_obj(out["mechanical"])
+
+
+def test_attach_mechanical_propagates_missing_models():
+    with patch(
+        "services.api.app.services.prediction_service.ModelRouter"
+    ) as router_cls:
+        router_cls.return_value.predict.side_effect = FileNotFoundError(
+            "No mechanical models available; run scripts/train_mechanical_models.py"
+        )
+        try:
+            attach_mechanical(
+                {
+                    "status": "Low Risk",
+                    "risk_score": 20,
+                    "failure_types": [],
+                    "failure_reasons": [],
+                    "recommendations": [],
+                    "features": {},
+                    "model": "baseline_xgboost",
+                },
+                {"material": "pla", "infill_pattern": "grid", "layer_height": 0.2,
+                 "wall_thickness": 2, "infill_density": 20, "print_speed": 50,
+                 "nozzle_temperature": 210, "bed_temperature": 60, "fan_speed": 100},
+            )
+            assert False, "expected FileNotFoundError"
+        except FileNotFoundError as exc:
+            assert "mechanical models" in str(exc)
