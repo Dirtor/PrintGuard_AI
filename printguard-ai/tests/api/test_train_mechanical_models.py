@@ -33,6 +33,53 @@ def test_negative_real_validation_r2_is_not_promoted():
     )
 
 
+def test_promotion_validates_combined_training_recipe_on_real_holdouts(tmp_path):
+    dataset = tmp_path / "adversarial.csv"
+    output = tmp_path / "models"
+    rows = []
+
+    def mechanical_row(infill_density, tensile_strength, source):
+        return {
+            "material": "pla",
+            "layer_height": 0.2,
+            "wall_thickness": 2.0,
+            "infill_density": float(infill_density),
+            "infill_pattern": "grid",
+            "print_speed": 50.0,
+            "nozzle_temperature": 210.0,
+            "bed_temperature": 60.0,
+            "fan_speed": 100.0,
+            "load_at_peak": None,
+            "tensile_strength": float(tensile_strength),
+            "reduction_area": None,
+            "elongation": None,
+            "hardness": None,
+            "impact": None,
+            "source": source,
+        }
+
+    interleaved_real_order = [
+        value for offset in range(5) for value in range(offset, 20, 5)
+    ]
+    rows.extend(
+        mechanical_row(value, 10 + 2 * value, "adversarial_real")
+        for value in interleaved_real_order
+    )
+    for value in range(20):
+        rows.extend(
+            mechanical_row(value, 200 - 2 * value, "synthetic_adversarial")
+            for _ in range(8)
+        )
+    pd.DataFrame(rows).to_csv(dataset, index=False)
+
+    metadata = training.train_models(dataset, output)
+    tensile = metadata["pla"]["tensile_strength"]
+
+    assert tensile["target_rows"] == {"real": 20, "synthetic": 160}
+    assert tensile["real_validation_r2"]["knn"] < 0.0
+    assert tensile["promoted"]["knn"] is False
+
+
 def test_direct_cli_runs_with_sanitized_pythonpath(tmp_path):
     dataset = tmp_path / "mechanical.csv"
     output = tmp_path / "models"

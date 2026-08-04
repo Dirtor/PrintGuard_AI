@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import (
@@ -21,7 +22,8 @@ from sklearn.ensemble import (
     GradientBoostingRegressor,
     RandomForestRegressor,
 )
-from sklearn.model_selection import cross_val_score
+from sklearn.metrics import r2_score
+from sklearn.model_selection import KFold, cross_val_score
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -112,14 +114,6 @@ def target_provenance_counts(df: pd.DataFrame, metric: str) -> dict[str, int]:
     return {"real": int(real.sum()), "synthetic": int(synthetic.sum())}
 
 
-def real_target_rows(df: pd.DataFrame, metric: str) -> pd.DataFrame:
-    labeled = df.dropna(subset=[metric]).copy()
-    if "source" not in labeled:
-        return labeled.iloc[0:0]
-    sources = labeled["source"].fillna("").astype(str).str.lower()
-    return labeled[sources.ne("") & ~sources.str.startswith("synthetic_")]
-
-
 def should_promote(real_target_rows: int, real_validation_r2: float | None) -> bool:
     return bool(
         real_target_rows >= MIN_REAL_VALIDATION_ROWS
@@ -127,6 +121,37 @@ def should_promote(real_target_rows: int, real_validation_r2: float | None) -> b
         and math.isfinite(real_validation_r2)
         and real_validation_r2 > 0.0
     )
+
+
+def combined_recipe_real_validation_r2(
+    df: pd.DataFrame, metric: str, algo: str
+) -> float | None:
+    """Score the served training recipe using out-of-fold predictions on real rows."""
+    labeled = df.dropna(subset=[metric]).copy()
+    if "source" not in labeled:
+        return None
+    sources = labeled["source"].fillna("").astype(str).str.lower()
+    real_positions = np.flatnonzero(
+        (sources.ne("") & ~sources.str.startswith("synthetic_")).to_numpy()
+    )
+    if len(real_positions) < MIN_REAL_VALIDATION_ROWS:
+        return None
+
+    x, y = build_xy(labeled, metric)
+    predictions = np.empty(len(real_positions), dtype=float)
+    splitter = KFold(n_splits=5, shuffle=True, random_state=42)
+    all_positions = np.arange(len(y))
+
+    for _, validation_offsets in splitter.split(real_positions):
+        validation_positions = real_positions[validation_offsets]
+        training_positions = np.setdiff1d(
+            all_positions, validation_positions, assume_unique=True
+        )
+        model = make_pipeline(algo)
+        model.fit(x.iloc[training_positions], y.iloc[training_positions])
+        predictions[validation_offsets] = model.predict(x.iloc[validation_positions])
+
+    return float(r2_score(y.iloc[real_positions], predictions))
 
 
 def make_pipeline(algo: str) -> Pipeline:
@@ -162,8 +187,6 @@ def train_models(dataset_path: Path = CSV, output_root: Path = OUT) -> dict:
             if len(y) < 5:
                 continue
             provenance = target_provenance_counts(mdf, metric)
-            real_df = real_target_rows(mdf, metric)
-            real_x, real_y = build_xy(real_df, metric)
             meta[material][metric] = {
                 "unit": METRIC_UNITS[metric],
                 "label": METRIC_LABELS[metric],
@@ -177,16 +200,7 @@ def train_models(dataset_path: Path = CSV, output_root: Path = OUT) -> dict:
             for algo in ALGOS:
                 pipe = make_pipeline(algo)
                 scores = cross_val_score(pipe, x, y, cv=min(5, len(y)), scoring="r2")
-                real_r2 = None
-                if provenance["real"] >= MIN_REAL_VALIDATION_ROWS:
-                    real_scores = cross_val_score(
-                        make_pipeline(algo),
-                        real_x,
-                        real_y,
-                        cv=5,
-                        scoring="r2",
-                    )
-                    real_r2 = float(real_scores.mean())
+                real_r2 = combined_recipe_real_validation_r2(mdf, metric, algo)
                 pipe.fit(x, y)
                 dest = output_root / material / metric
                 dest.mkdir(parents=True, exist_ok=True)
