@@ -76,7 +76,11 @@ class ModelRouter:
 
             loaded_any = True
             value = float(model.predict(features)[0])
-            r2 = (metric_meta.get("r2") or {}).get(used)
+            if "real_validation_r2" in metric_meta:
+                r2 = (metric_meta.get("real_validation_r2") or {}).get(used)
+            else:
+                r2 = (metric_meta.get("r2") or {}).get(used)
+            promoted = bool((metric_meta.get("promoted") or {}).get(used, False))
             details.append(
                 {
                     "metric": metric,
@@ -85,7 +89,7 @@ class ModelRouter:
                     "unit": metric_meta.get("unit") or METRIC_UNITS[metric],
                     "model": used,
                     "r2": r2,
-                    "status": "ok",
+                    "status": "ok" if promoted else "experimental",
                 }
             )
 

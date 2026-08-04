@@ -3,8 +3,15 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import math
 from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import joblib
 import pandas as pd
@@ -30,9 +37,11 @@ from services.api.ml.constants import (
     MATERIALS,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
 CSV = ROOT / "data/datasets/mechanical_properties.csv"
 OUT = ROOT / "storage/models"
+
+# Five-fold R² needs at least two real holdout rows per fold to be meaningful.
+MIN_REAL_VALIDATION_ROWS = 10
 
 ALGO_CTORS = {
     "knn": lambda: KNeighborsRegressor(n_neighbors=5),
@@ -93,6 +102,33 @@ def build_xy(df: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.Series]:
     return x[FEATURE_COLUMNS], y
 
 
+def target_provenance_counts(df: pd.DataFrame, metric: str) -> dict[str, int]:
+    labeled = df.dropna(subset=[metric])
+    if "source" not in labeled:
+        return {"real": 0, "synthetic": 0}
+    sources = labeled["source"].fillna("").astype(str).str.lower()
+    synthetic = sources.str.startswith("synthetic_")
+    real = sources.ne("") & ~synthetic
+    return {"real": int(real.sum()), "synthetic": int(synthetic.sum())}
+
+
+def real_target_rows(df: pd.DataFrame, metric: str) -> pd.DataFrame:
+    labeled = df.dropna(subset=[metric]).copy()
+    if "source" not in labeled:
+        return labeled.iloc[0:0]
+    sources = labeled["source"].fillna("").astype(str).str.lower()
+    return labeled[sources.ne("") & ~sources.str.startswith("synthetic_")]
+
+
+def should_promote(real_target_rows: int, real_validation_r2: float | None) -> bool:
+    return bool(
+        real_target_rows >= MIN_REAL_VALIDATION_ROWS
+        and real_validation_r2 is not None
+        and math.isfinite(real_validation_r2)
+        and real_validation_r2 > 0.0
+    )
+
+
 def make_pipeline(algo: str) -> Pipeline:
     num = [c for c in FEATURE_COLUMNS if not c.startswith("infill_pattern_")]
     pre = ColumnTransformer(
@@ -113,11 +149,11 @@ def derive_reference(y: pd.Series, material: str, metric: str) -> dict[str, floa
     return {"low": round(low, 2), "high": round(high, 2)}
 
 
-def main() -> None:
-    df = pd.read_csv(CSV)
+def train_models(dataset_path: Path = CSV, output_root: Path = OUT) -> dict:
+    df = pd.read_csv(dataset_path)
     df["material"] = df["material"].str.lower()
     meta: dict = {}
-    OUT.mkdir(parents=True, exist_ok=True)
+    output_root.mkdir(parents=True, exist_ok=True)
     for material in MATERIALS:
         mdf = df[df["material"] == material]
         meta[material] = {}
@@ -125,23 +161,61 @@ def main() -> None:
             x, y = build_xy(mdf, metric)
             if len(y) < 5:
                 continue
+            provenance = target_provenance_counts(mdf, metric)
+            real_df = real_target_rows(mdf, metric)
+            real_x, real_y = build_xy(real_df, metric)
             meta[material][metric] = {
                 "unit": METRIC_UNITS[metric],
                 "label": METRIC_LABELS[metric],
                 "r2": {},
+                "real_validation_r2": {},
+                "promoted": {},
+                "target_rows": provenance,
+                "promotion_min_real_rows": MIN_REAL_VALIDATION_ROWS,
                 "reference": derive_reference(y, material, metric),
             }
             for algo in ALGOS:
                 pipe = make_pipeline(algo)
                 scores = cross_val_score(pipe, x, y, cv=min(5, len(y)), scoring="r2")
+                real_r2 = None
+                if provenance["real"] >= MIN_REAL_VALIDATION_ROWS:
+                    real_scores = cross_val_score(
+                        make_pipeline(algo),
+                        real_x,
+                        real_y,
+                        cv=5,
+                        scoring="r2",
+                    )
+                    real_r2 = float(real_scores.mean())
                 pipe.fit(x, y)
-                dest = OUT / material / metric
+                dest = output_root / material / metric
                 dest.mkdir(parents=True, exist_ok=True)
                 joblib.dump(pipe, dest / f"{algo}.joblib")
                 meta[material][metric]["r2"][algo] = float(scores.mean())
-    (OUT / "routing.json").write_text(json.dumps(DEFAULT_ROUTING, indent=2) + "\n")
-    (OUT / "metrics_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
-    print("Wrote models to", OUT)
+                meta[material][metric]["real_validation_r2"][algo] = real_r2
+                meta[material][metric]["promoted"][algo] = should_promote(
+                    provenance["real"], real_r2
+                )
+    (output_root / "routing.json").write_text(
+        json.dumps(DEFAULT_ROUTING, indent=2) + "\n"
+    )
+    (output_root / "metrics_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    return meta
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Train experimental mechanical-property models."
+    )
+    parser.add_argument("--dataset", type=Path, default=CSV)
+    parser.add_argument("--output", type=Path, default=OUT)
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    train_models(args.dataset, args.output)
+    print("Wrote models to", args.output)
 
 
 if __name__ == "__main__":
