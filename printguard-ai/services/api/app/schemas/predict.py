@@ -4,13 +4,13 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from .print_params import PrintParams
+from .print_params import PrintParamOverrides
 
 
 class PredictRequest(BaseModel):
     file_path: str = Field(..., description="Relative or absolute path returned by /upload/")
     file_name: Optional[str] = None
-    print_params: Optional[PrintParams] = Field(
+    print_params: Optional[PrintParamOverrides] = Field(
         None,
         description="Optional user-selected slicer and print settings",
     )

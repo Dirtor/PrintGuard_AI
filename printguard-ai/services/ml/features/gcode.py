@@ -2,8 +2,69 @@ import re
 from pathlib import Path
 
 
+NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)"
+
+
+def _first_bounded_number(
+    pattern: str,
+    text: str,
+    minimum: float,
+    maximum: float,
+    *,
+    integer: bool = False,
+    minimum_inclusive: bool = True,
+) -> int | float | None:
+    for match in re.finditer(pattern, text, re.I):
+        value = float(match.group(1))
+        above_minimum = value >= minimum if minimum_inclusive else value > minimum
+        if not above_minimum or value > maximum:
+            continue
+        if integer:
+            if not value.is_integer():
+                continue
+            return int(value)
+        return value
+    return None
+
+
+def _metadata_number(
+    text: str,
+    name: str,
+    minimum: float,
+    maximum: float,
+    *,
+    integer: bool = False,
+    minimum_inclusive: bool = True,
+) -> int | float | None:
+    pattern = rf";?\s*{re.escape(name)}\s*=\s*({NUMBER})(?![\d.])"
+    return _first_bounded_number(
+        pattern,
+        text,
+        minimum,
+        maximum,
+        integer=integer,
+        minimum_inclusive=minimum_inclusive,
+    )
+
+
+def _extrusion_print_speed(text: str) -> int | None:
+    speeds = []
+    for raw_line in text.splitlines():
+        line = raw_line.split(";", 1)[0]
+        if not re.match(r"^\s*G1(?:\s|$)", line, re.I):
+            continue
+        extrusion = re.search(rf"(?:^|\s)E({NUMBER})(?=\s|$)", line, re.I)
+        feedrate = re.search(rf"(?:^|\s)F({NUMBER})(?=\s|$)", line, re.I)
+        if not extrusion or not feedrate or float(extrusion.group(1)) <= 0:
+            continue
+        speed = float(feedrate.group(1)) / 60.0
+        if 1 <= speed <= 200:
+            speeds.append(speed)
+    return int(round(max(speeds))) if speeds else None
+
+
 def extract_gcode_features(gcode_path: str) -> dict:
-    """Parse common slicer parameters from a G-code file."""
+    """Parse valid common slicer parameters from a G-code file."""
     path = Path(gcode_path)
     text = path.read_text(encoding="utf-8", errors="ignore")
 
@@ -12,47 +73,107 @@ def extract_gcode_features(gcode_path: str) -> dict:
         "file_name": path.name,
     }
 
-    nozzle_match = re.search(r";?\s*nozzle_temperature\s*=\s*(\d+)", text, re.I)
-    if not nozzle_match:
-        nozzle_match = re.search(r"M10[49]\s+S(\d+)", text)
-    if nozzle_match:
-        features["nozzle_temperature"] = int(nozzle_match.group(1))
+    nozzle_temperature = _metadata_number(
+        text,
+        "nozzle_temperature",
+        150,
+        300,
+        integer=True,
+    )
+    if nozzle_temperature is None:
+        nozzle_temperature = _first_bounded_number(
+            rf"\bM10[49]\b[^\n;]*\bS({NUMBER})(?![\d.])",
+            text,
+            150,
+            300,
+            integer=True,
+        )
+    if nozzle_temperature is not None:
+        features["nozzle_temperature"] = nozzle_temperature
 
-    bed_match = re.search(r";?\s*bed_temperature\s*=\s*(\d+)", text, re.I)
-    if not bed_match:
-        bed_match = re.search(r"M1[49]0\s+S(\d+)", text)
-    if bed_match:
-        features["bed_temperature"] = int(bed_match.group(1))
+    bed_temperature = _metadata_number(
+        text,
+        "bed_temperature",
+        0,
+        150,
+        integer=True,
+    )
+    if bed_temperature is None:
+        bed_temperature = _first_bounded_number(
+            rf"\bM1[49]0\b[^\n;]*\bS({NUMBER})(?![\d.])",
+            text,
+            0,
+            150,
+            integer=True,
+        )
+    if bed_temperature is not None:
+        features["bed_temperature"] = bed_temperature
 
-    layer_match = re.search(r";?\s*layer_height\s*=\s*([\d.]+)", text, re.I)
-    if layer_match:
-        features["layer_height"] = float(layer_match.group(1))
+    layer_height = _metadata_number(
+        text,
+        "layer_height",
+        0,
+        1.0,
+        minimum_inclusive=False,
+    )
+    if layer_height is not None:
+        features["layer_height"] = layer_height
 
-    speed_match = re.search(r";?\s*print_speed\s*=\s*(\d+)", text, re.I)
-    if speed_match:
-        features["print_speed"] = int(speed_match.group(1))
-    else:
-        feed_matches = [int(v) for v in re.findall(r"G1[^\n]*F(\d+)", text)]
-        if feed_matches:
-            features["print_speed"] = int(max(feed_matches) / 60)
+    print_speed = _metadata_number(
+        text,
+        "print_speed",
+        1,
+        200,
+        integer=True,
+    )
+    if print_speed is None:
+        print_speed = _extrusion_print_speed(text)
+    if print_speed is not None:
+        features["print_speed"] = print_speed
 
-    infill_match = re.search(r";?\s*infill_density\s*=\s*(\d+)", text, re.I)
-    if infill_match:
-        features["infill_density"] = int(infill_match.group(1))
+    infill_density = _metadata_number(
+        text,
+        "infill_density",
+        0,
+        100,
+        integer=True,
+    )
+    if infill_density is not None:
+        features["infill_density"] = infill_density
 
-    pattern_match = re.search(r";?\s*infill_pattern\s*=\s*([A-Za-z_]+)", text, re.I)
+    pattern_match = re.search(
+        r";?\s*infill_pattern\s*=\s*([A-Za-z_]+)",
+        text,
+        re.I,
+    )
     if pattern_match:
         features["infill_pattern"] = pattern_match.group(1).lower()
 
-    wall_match = re.search(r";?\s*wall_thickness\s*=\s*(\d+)", text, re.I)
-    if wall_match:
-        features["wall_thickness"] = int(wall_match.group(1))
+    wall_thickness = _metadata_number(
+        text,
+        "wall_thickness",
+        0,
+        10,
+        minimum_inclusive=False,
+    )
+    if wall_thickness is not None:
+        features["wall_thickness"] = wall_thickness
 
-    fan_match = re.search(r";?\s*fan_speed\s*=\s*(\d+)", text, re.I)
-    if fan_match:
-        features["fan_speed"] = int(fan_match.group(1))
+    fan_speed = _metadata_number(
+        text,
+        "fan_speed",
+        0,
+        100,
+        integer=True,
+    )
+    if fan_speed is not None:
+        features["fan_speed"] = fan_speed
 
-    material_match = re.search(r";?\s*filament_type\s*=\s*([A-Za-z0-9]+)", text, re.I)
+    material_match = re.search(
+        r";?\s*filament_type\s*=\s*([A-Za-z0-9_.+-]+)",
+        text,
+        re.I,
+    )
     if material_match:
         features["material"] = material_match.group(1).lower()
 

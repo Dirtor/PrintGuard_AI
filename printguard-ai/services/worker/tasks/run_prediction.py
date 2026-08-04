@@ -43,6 +43,14 @@ def run_prediction(
             raise ValueError(
                 "STL prediction requires print parameters or a slicer profile"
             )
+        missing_parameters = [
+            name for name in FEATURE_COLUMNS if print_params.get(name) is None
+        ]
+        if missing_parameters:
+            raise ValueError(
+                "STL prediction requires complete print parameters or a slicer "
+                f"profile; missing: {', '.join(missing_parameters)}"
+            )
         raw_features = analyze_stl(str(path))
         parameter_source = "user"
         defaulted_parameters = []
@@ -64,8 +72,11 @@ def run_prediction(
         raw_features,
         user_params=print_params,
     )
-    if str(effective_print_params["material"]).strip().lower() == "petg":
+    material = str(effective_print_params["material"]).strip().lower()
+    if material == "petg":
         raise ValueError("PETG core risk prediction is not yet validated")
+    if material not in {"pla", "abs"}:
+        raise ValueError(f"Unsupported material for core risk prediction: {material}")
 
     feature_vector = build_feature_vector(raw_features, user_params=print_params)
     geometry_context = {k: raw_features[k] for k in METADATA_KEYS if k in raw_features}

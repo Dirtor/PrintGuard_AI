@@ -49,7 +49,7 @@ def normalize_features(raw: dict) -> dict:
 
     return {
         "layer_height": layer_height,
-        "wall_thickness": int(merged["wall_thickness"]),
+        "wall_thickness": float(merged["wall_thickness"]),
         "infill_density": int(merged["infill_density"]),
         "infill_pattern": encode_infill_pattern(merged["infill_pattern"]),
         "nozzle_temperature": int(merged["nozzle_temperature"]),

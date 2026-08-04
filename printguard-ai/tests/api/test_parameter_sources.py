@@ -12,6 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from services.api.app.api import routes_predict
 from services.api.app.schemas.predict import PredictRequest
 from services.api.app.services import prediction_service
+from services.ml.features.gcode import extract_gcode_features
 from services.worker.tasks import run_prediction as run_prediction_module
 
 
@@ -87,6 +88,19 @@ def test_predict_request_allows_gcode_without_print_params():
     assert request.print_params is None
 
 
+def test_predict_request_accepts_partial_gcode_overrides():
+    request = PredictRequest(
+        file_path="storage/uploads/model.gcode",
+        print_params={"wall_thickness": 0.8, "nozzle_temperature": 215},
+    )
+
+    assert request.print_params is not None
+    assert request.print_params.to_feature_dict() == {
+        "wall_thickness": 0.8,
+        "nozzle_temperature": 215,
+    }
+
+
 def test_stl_without_print_params_is_rejected_clearly(tmp_path):
     model_path = tmp_path / "model.stl"
     model_path.write_text("placeholder")
@@ -117,6 +131,32 @@ def test_predict_route_returns_400_for_stl_without_print_params(
     assert routes_predict.job_store.get("JOB-STL-NO-PARAMS")["status"] == "failed"
 
 
+def test_predict_route_returns_400_with_missing_fields_for_partial_stl(
+    tmp_path,
+    monkeypatch,
+):
+    model_path = tmp_path / "partial.stl"
+    model_path.write_text("placeholder")
+    monkeypatch.setattr(prediction_service, "STORAGE_ROOT", tmp_path)
+    monkeypatch.setattr(routes_predict, "create_job_id", lambda: "JOB-STL-PARTIAL")
+
+    with pytest.raises(routes_predict.HTTPException) as exc_info:
+        routes_predict.predict(
+            PredictRequest(
+                file_path=str(model_path),
+                print_params={"material": "pla"},
+            )
+        )
+
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.detail == (
+        "STL prediction requires complete print parameters or a slicer profile; "
+        "missing: layer_height, wall_thickness, infill_density, infill_pattern, "
+        "nozzle_temperature, bed_temperature, print_speed, fan_speed"
+    )
+    assert routes_predict.job_store.get("JOB-STL-PARTIAL")["status"] == "failed"
+
+
 def test_gcode_without_manual_params_uses_file_values_and_reports_defaults(
     tmp_path,
     monkeypatch,
@@ -124,6 +164,7 @@ def test_gcode_without_manual_params_uses_file_values_and_reports_defaults(
     gcode_path = tmp_path / "auto.gcode"
     gcode_path.write_text(
         "; layer_height = 0.24\n"
+        "; wall_thickness = 0.8\n"
         "; nozzle_temperature = 205\n"
         "; filament_type = PLA\n"
     )
@@ -133,7 +174,6 @@ def test_gcode_without_manual_params_uses_file_values_and_reports_defaults(
 
     assert result["parameter_source"] == "gcode+defaults"
     assert result["defaulted_parameters"] == [
-        "wall_thickness",
         "infill_density",
         "infill_pattern",
         "bed_temperature",
@@ -141,12 +181,13 @@ def test_gcode_without_manual_params_uses_file_values_and_reports_defaults(
         "fan_speed",
     ]
     assert result["features"]["layer_height"] == 24.0
+    assert result["features"]["wall_thickness"] == 0.8
     assert result["features"]["nozzle_temperature"] == 205
     assert result["features"]["material"] == 1
     assert result["print_params"] is None
     assert result["effective_print_params"] == {
         "layer_height": 0.24,
-        "wall_thickness": 2,
+        "wall_thickness": 0.8,
         "infill_density": 79,
         "infill_pattern": "grid",
         "nozzle_temperature": 205,
@@ -201,6 +242,45 @@ def test_gcode_user_params_override_file_values_and_report_remaining_defaults(
         "fan_speed": 25,
     }
     assert "user_print_params" not in result
+
+
+def test_partial_gcode_override_attaches_mechanics_with_complete_effective_params(
+    monkeypatch,
+):
+    effective = complete_print_params()
+    effective["nozzle_temperature"] = 215
+    core = api_result("gcode+user_overrides", [])
+    core["effective_print_params"] = effective
+    partial = {"nozzle_temperature": 215}
+
+    class RecordingRouter:
+        def __init__(self):
+            self.calls = []
+
+        def predict(self, material, params):
+            self.calls.append((material, params))
+            return {}
+
+    router = RecordingRouter()
+    monkeypatch.setattr(
+        prediction_service,
+        "resolve_storage_path",
+        lambda _file_path: Path("/tmp/model.gcode"),
+    )
+    monkeypatch.setattr(
+        prediction_service,
+        "run_prediction",
+        lambda file_path, job_id, print_params: core,
+    )
+
+    result = prediction_service.execute_prediction(
+        "storage/uploads/model.gcode",
+        print_params=partial,
+        router=router,
+    )
+
+    assert router.calls == [("pla", effective)]
+    assert result["mechanical"] == {"experimental": True}
 
 
 def test_stl_with_print_params_reports_user_source(tmp_path, monkeypatch):
@@ -262,6 +342,132 @@ def test_gcode_user_petg_override_is_rejected_before_core_model_inference(
             str(gcode_path),
             print_params={"material": "petg"},
         )
+
+
+def test_gcode_unsupported_material_is_rejected_before_core_model_inference(
+    tmp_path,
+    monkeypatch,
+):
+    gcode_path = tmp_path / "tpu.gcode"
+    gcode_path.write_text("; filament_type = TPU\n")
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("core model inference must not run for TPU")
+
+    monkeypatch.setattr(run_prediction_module, "predict", fail_if_called)
+
+    with pytest.raises(
+        ValueError,
+        match="Unsupported material for core risk prediction: tpu",
+    ):
+        run_prediction_module.run_prediction(str(gcode_path))
+
+
+def test_gcode_material_variant_does_not_alias_to_supported_prefix(
+    tmp_path,
+    monkeypatch,
+):
+    gcode_path = tmp_path / "pla-plus.gcode"
+    gcode_path.write_text("; filament_type = PLA+\n")
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("core model inference must not run for PLA+")
+
+    monkeypatch.setattr(run_prediction_module, "predict", fail_if_called)
+
+    with pytest.raises(ValueError) as exc_info:
+        run_prediction_module.run_prediction(str(gcode_path))
+
+    assert str(exc_info.value) == (
+        "Unsupported material for core risk prediction: pla+"
+    )
+
+
+def test_predict_route_returns_400_for_unsupported_material_override(
+    tmp_path,
+    monkeypatch,
+):
+    gcode_path = tmp_path / "asa.gcode"
+    gcode_path.write_text("; filament_type = PLA\n")
+    monkeypatch.setattr(prediction_service, "STORAGE_ROOT", tmp_path)
+    monkeypatch.setattr(routes_predict, "create_job_id", lambda: "JOB-ASA")
+
+    with pytest.raises(routes_predict.HTTPException) as exc_info:
+        routes_predict.predict(
+            PredictRequest(
+                file_path=str(gcode_path),
+                print_params={"material": "asa"},
+            )
+        )
+
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.detail == (
+        "Unsupported material for core risk prediction: asa"
+    )
+    assert routes_predict.job_store.get("JOB-ASA")["status"] == "failed"
+
+
+def test_gcode_parser_uses_decimal_walls_and_extrusion_feedrate(tmp_path):
+    gcode_path = tmp_path / "realistic.gcode"
+    gcode_path.write_text(
+        "; wall_thickness = 0.8\n"
+        "G0 X100 Y100 F9000\n"
+        "G1 X110 Y110 F7200\n"
+        "G1 E-1.0 F6000\n"
+        "G1 X111 Y111 E0.5 F1800\n"
+    )
+
+    parsed = extract_gcode_features(str(gcode_path))
+
+    assert parsed["wall_thickness"] == 0.8
+    assert parsed["print_speed"] == 30
+
+
+def test_gcode_parser_prefers_valid_print_speed_metadata(tmp_path):
+    gcode_path = tmp_path / "metadata-speed.gcode"
+    gcode_path.write_text(
+        "; print_speed = 45\n"
+        "G1 X111 Y111 E0.5 F1800\n"
+    )
+
+    parsed = extract_gcode_features(str(gcode_path))
+
+    assert parsed["print_speed"] == 45
+
+
+def test_invalid_gcode_numeric_metadata_is_ignored_and_defaulted(
+    tmp_path,
+    monkeypatch,
+):
+    gcode_path = tmp_path / "invalid-metadata.gcode"
+    gcode_path.write_text(
+        "; layer_height = 4.0\n"
+        "; wall_thickness = 0\n"
+        "; infill_density = 101\n"
+        "; nozzle_temperature = 999\n"
+        "; bed_temperature = 200\n"
+        "; print_speed = 0\n"
+        "; fan_speed = 150\n"
+        "; filament_type = PLA\n"
+    )
+    stub_inference(monkeypatch)
+
+    result = run_prediction_module.run_prediction(str(gcode_path))
+
+    for name in (
+        "layer_height",
+        "wall_thickness",
+        "infill_density",
+        "nozzle_temperature",
+        "bed_temperature",
+        "print_speed",
+        "fan_speed",
+    ):
+        assert name not in result["extracted_features"]
+        assert name in result["defaulted_parameters"]
+    assert result["effective_print_params"]["layer_height"] == 0.2
+    assert result["effective_print_params"]["wall_thickness"] == 2
+    assert result["effective_print_params"]["nozzle_temperature"] == 220
 
 
 def test_predict_route_passes_none_and_persists_parameter_provenance(monkeypatch):

@@ -203,7 +203,7 @@ def test_attach_mechanical_propagates_unexpected_errors():
 def test_execute_prediction_attaches_mechanical_after_core_prediction(monkeypatch):
     params = print_params()
     router = StaticRouter(mechanical_result())
-    core = core_result()
+    core = {**core_result(), "effective_print_params": params}
     monkeypatch.setattr(
         prediction_service,
         "resolve_storage_path",
