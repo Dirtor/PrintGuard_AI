@@ -58,17 +58,55 @@ def _metadata_text(text: str, name: str) -> str | None:
     return value or None
 
 
+def _command_parameter(line: str, letter: str) -> float | None:
+    match = re.search(
+        rf"(?:^|\s){re.escape(letter)}({NUMBER})(?=\s|$)",
+        line,
+        re.I,
+    )
+    return float(match.group(1)) if match else None
+
+
 def _extrusion_print_speed(text: str) -> int | None:
     speeds = []
+    absolute_extrusion = True
+    extrusion_position = 0.0
+
     for raw_line in text.splitlines():
         line = raw_line.split(";", 1)[0]
+        if re.match(r"^\s*M82(?:\s|$)", line, re.I):
+            absolute_extrusion = True
+            continue
+        if re.match(r"^\s*M83(?:\s|$)", line, re.I):
+            absolute_extrusion = False
+            continue
+        if re.match(r"^\s*G92(?:\s|$)", line, re.I):
+            reset_position = _command_parameter(line, "E")
+            if reset_position is not None:
+                extrusion_position = reset_position
+            continue
         if not re.match(r"^\s*G1(?:\s|$)", line, re.I):
             continue
-        extrusion = re.search(rf"(?:^|\s)E({NUMBER})(?=\s|$)", line, re.I)
-        feedrate = re.search(rf"(?:^|\s)F({NUMBER})(?=\s|$)", line, re.I)
-        if not extrusion or not feedrate or float(extrusion.group(1)) <= 0:
+
+        extrusion = _command_parameter(line, "E")
+        if extrusion is None:
             continue
-        speed = float(feedrate.group(1)) / 60.0
+
+        if absolute_extrusion:
+            extrusion_delta = extrusion - extrusion_position
+            extrusion_position = extrusion
+        else:
+            extrusion_delta = extrusion
+            extrusion_position += extrusion
+
+        has_xy_move = any(
+            _command_parameter(line, axis) is not None for axis in ("X", "Y")
+        )
+        feedrate = _command_parameter(line, "F")
+        if extrusion_delta <= 0 or not has_xy_move or feedrate is None:
+            continue
+
+        speed = feedrate / 60.0
         if 1 <= speed <= 200:
             speeds.append(speed)
     return int(round(max(speeds))) if speeds else None

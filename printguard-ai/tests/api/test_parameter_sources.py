@@ -467,6 +467,49 @@ def test_gcode_parser_uses_decimal_walls_and_extrusion_feedrate(tmp_path):
     assert parsed["print_speed"] == 30
 
 
+def test_gcode_parser_ignores_absolute_retractions_and_recovery_moves(tmp_path):
+    gcode_path = tmp_path / "absolute-extrusion.gcode"
+    gcode_path.write_text(
+        "M82\n"
+        "G1 X1 E100 F1800\n"
+        "G1 E99 F6000\n"
+        "G1 E100 F6000\n"
+        "G1 X2 E99 F6000\n"
+    )
+
+    parsed = extract_gcode_features(str(gcode_path))
+
+    assert parsed["print_speed"] == 30
+
+
+def test_gcode_parser_tracks_relative_extrusion_deltas(tmp_path):
+    gcode_path = tmp_path / "relative-extrusion.gcode"
+    gcode_path.write_text(
+        "M83\n"
+        "G1 X1 E1 F1800\n"
+        "G1 X2 E-1 F6000\n"
+        "G1 E1 F6000\n"
+    )
+
+    parsed = extract_gcode_features(str(gcode_path))
+
+    assert parsed["print_speed"] == 30
+
+
+def test_gcode_parser_applies_g92_extrusion_resets(tmp_path):
+    gcode_path = tmp_path / "reset-extrusion.gcode"
+    gcode_path.write_text(
+        "M82\n"
+        "G1 X1 E100 F1200\n"
+        "G92 E0\n"
+        "G1 X2 E1 F1800\n"
+    )
+
+    parsed = extract_gcode_features(str(gcode_path))
+
+    assert parsed["print_speed"] == 30
+
+
 def test_gcode_parser_prefers_valid_print_speed_metadata(tmp_path):
     gcode_path = tmp_path / "metadata-speed.gcode"
     gcode_path.write_text(
