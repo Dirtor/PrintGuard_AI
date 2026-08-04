@@ -115,7 +115,7 @@ export function RiskReportPanel({ report }: { report: RiskReport }) {
   const headingId = `risk-report-${report.id}`
 
   return (
-    <article aria-labelledby={headingId} className="space-y-6 rounded-2xl border-2 border-blue-100 bg-white p-6 shadow-lg">
+    <article aria-labelledby={headingId} aria-live="polite" className="space-y-6 rounded-2xl border-2 border-blue-100 bg-white p-6 shadow-lg">
       <header className="border-b border-blue-100 pb-5">
         <p className="text-sm font-medium text-blue-700">{report.filename}</p>
         <h2 id={headingId} className="mt-1 text-2xl font-bold text-gray-900">
@@ -137,6 +137,42 @@ export function RiskReportPanel({ report }: { report: RiskReport }) {
           <p className="mt-2 text-sm text-gray-600">No specific failure reasons were returned.</p>
         )}
       </section>
+
+      {(report.failureAnalysis.length > 0 || report.failureTypes.length > 0) && (
+        <section aria-labelledby={`${headingId}-modes`}>
+          <h3 id={`${headingId}-modes`} className="text-lg font-semibold text-gray-900">Failure modes considered</h3>
+          <div className="mt-3 space-y-3">
+            {(report.failureAnalysis.length > 0
+              ? report.failureAnalysis
+              : report.failureTypes.map((type) => ({
+                  type,
+                  type_id: type,
+                  category: '',
+                  likelihood: 0,
+                  reason: '',
+                  recommendation: '',
+                }))).map((item) => (
+              <div key={item.type_id} className="rounded-lg border border-amber-100 bg-amber-50 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium text-gray-900">{item.type}</p>
+                  {item.likelihood > 0 && <span className="text-xs font-semibold text-amber-800">Model score: {item.likelihood}%</span>}
+                </div>
+                {item.category && <p className="mt-1 text-xs font-medium text-amber-800">{item.category}</p>}
+                {item.reason && <p className="mt-2 text-sm text-gray-700">{item.reason}</p>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {report.recommendations.length > 0 && (
+        <section aria-labelledby={`${headingId}-recommendations`}>
+          <h3 id={`${headingId}-recommendations`} className="text-lg font-semibold text-gray-900">Recommended checks</h3>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-gray-700">
+            {report.recommendations.map((recommendation) => <li key={recommendation}>{recommendation}</li>)}
+          </ol>
+        </section>
+      )}
 
       <section aria-labelledby={`${headingId}-settings`} className="rounded-xl bg-blue-50 p-4">
         <h3 id={`${headingId}-settings`} className="text-lg font-semibold text-gray-900">Effective print settings</h3>
