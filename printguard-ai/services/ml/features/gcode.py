@@ -92,6 +92,41 @@ def _command_parameter(line: str, letter: str) -> float | None:
     return float(match.group(1)) if match else None
 
 
+def _gcode_before_first_print_extrusion(text: str) -> str:
+    """Return commands active when the first positive XY extrusion begins."""
+    startup_lines: list[str] = []
+    absolute_extrusion = True
+    extrusion_position = 0.0
+
+    for raw_line in text.splitlines(keepends=True):
+        line = raw_line.split(";", 1)[0]
+        if re.match(r"^\s*M82(?:\s|$)", line, re.I):
+            absolute_extrusion = True
+        elif re.match(r"^\s*M83(?:\s|$)", line, re.I):
+            absolute_extrusion = False
+        elif re.match(r"^\s*G92(?:\s|$)", line, re.I):
+            reset_position = _command_parameter(line, "E")
+            if reset_position is not None:
+                extrusion_position = reset_position
+        elif re.match(r"^\s*G1(?:\s|$)", line, re.I):
+            extrusion = _command_parameter(line, "E")
+            if extrusion is not None:
+                if absolute_extrusion:
+                    extrusion_delta = extrusion - extrusion_position
+                    extrusion_position = extrusion
+                else:
+                    extrusion_delta = extrusion
+                    extrusion_position += extrusion
+                has_xy_move = any(
+                    _command_parameter(line, axis) is not None for axis in ("X", "Y")
+                )
+                if extrusion_delta > 0 and has_xy_move:
+                    return "".join(startup_lines)
+        startup_lines.append(raw_line)
+
+    return text
+
+
 def _extrusion_print_speed(text: str) -> int | None:
     speeds = []
     absolute_extrusion = True
@@ -146,6 +181,7 @@ def extract_gcode_features(gcode_path: str) -> dict:
         "source": "gcode",
         "file_name": path.name,
     }
+    startup_gcode = _gcode_before_first_print_extrusion(text)
 
     nozzle_temperature = _metadata_number(
         text,
@@ -157,7 +193,7 @@ def extract_gcode_features(gcode_path: str) -> dict:
     if nozzle_temperature is None:
         nozzle_temperature = _last_bounded_number(
             rf"\bM10[49]\b[^\n;]*\bS({NUMBER})(?![\d.])",
-            text,
+            startup_gcode,
             150,
             300,
             integer=True,
@@ -175,7 +211,7 @@ def extract_gcode_features(gcode_path: str) -> dict:
     if bed_temperature is None:
         bed_temperature = _last_bounded_number(
             rf"\bM1[49]0\b[^\n;]*\bS({NUMBER})(?![\d.])",
-            text,
+            startup_gcode,
             0,
             150,
             integer=True,

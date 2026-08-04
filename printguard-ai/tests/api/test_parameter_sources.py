@@ -537,6 +537,24 @@ def test_gcode_parser_uses_final_print_temperature_after_warmup(tmp_path):
     assert parsed["bed_temperature"] == 60
 
 
+def test_gcode_parser_ignores_shutdown_temperatures_after_printing_starts(tmp_path):
+    gcode_path = tmp_path / "warmup-print-shutdown.gcode"
+    gcode_path.write_text(
+        "M104 S150\n"
+        "M140 S45\n"
+        "M109 S210\n"
+        "M190 S60\n"
+        "G1 X1 Y1 E1 F1800\n"
+        "M104 S0\n"
+        "M140 S0\n"
+    )
+
+    parsed = extract_gcode_features(str(gcode_path))
+
+    assert parsed["nozzle_temperature"] == 210
+    assert parsed["bed_temperature"] == 60
+
+
 def test_prefixed_gcode_metadata_keys_are_ignored_and_defaulted(
     tmp_path,
     monkeypatch,
