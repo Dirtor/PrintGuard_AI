@@ -41,7 +41,9 @@ def execute_prediction(
 ) -> dict:
     resolved = resolve_storage_path(file_path)
     result = run_prediction(str(resolved), job_id=job_id, print_params=print_params)
-    return attach_mechanical(result, print_params or {}, router=router)
+    if not print_params or "material" not in print_params:
+        return {**result, "mechanical": None}
+    return attach_mechanical(result, print_params, router=router)
 
 
 def attach_mechanical(

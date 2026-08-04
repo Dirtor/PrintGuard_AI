@@ -201,6 +201,29 @@ def test_execute_prediction_attaches_mechanical_after_core_prediction(monkeypatc
     assert result["risk_score"] == 42
 
 
+def test_execute_prediction_skips_mechanics_without_print_params(monkeypatch):
+    core = core_result()
+    monkeypatch.setattr(
+        prediction_service,
+        "resolve_storage_path",
+        lambda _file_path: Path("/tmp/model.stl"),
+    )
+    monkeypatch.setattr(
+        prediction_service,
+        "run_prediction",
+        lambda file_path, job_id, print_params: core,
+    )
+
+    def fail_if_constructed():
+        raise AssertionError("mechanical router must not be constructed")
+
+    monkeypatch.setattr(prediction_service, "ModelRouter", fail_if_constructed)
+
+    result = prediction_service.execute_prediction("storage/uploads/model.stl")
+
+    assert result == {**core, "mechanical": None}
+
+
 def test_predict_route_returns_attached_mechanical_report(monkeypatch):
     attached = {**core_result(), "mechanical": {"experimental": True, **mechanical_result()}}
     monkeypatch.setattr(routes_predict, "create_job_id", lambda: "JOB-123")
