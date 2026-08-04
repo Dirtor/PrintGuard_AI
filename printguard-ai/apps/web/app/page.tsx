@@ -10,6 +10,13 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8
 
 type Material = PrintParams['material']
 type InfillPattern = 'grid' | 'honeycomb'
+type Job = {
+  id: string
+  filename: string
+  status: 'processing' | 'completed'
+  uploadedAt: string
+  progress: number
+}
 
 const MATERIAL_PRESETS: Record<Exclude<Material, 'petg'>, Pick<PrintParams, 'nozzle_temperature' | 'bed_temperature' | 'fan_speed'>> = {
   pla: { nozzle_temperature: 210, bed_temperature: 60, fan_speed: 100 },
@@ -27,7 +34,7 @@ const DEFAULT_PRINT_PARAMS: PrintParams = {
 }
 
 export default function Home() {
-  const [jobs, setJobs] = useState<any[]>([])
+  const [jobs, setJobs] = useState<Job[]>([])
   const [reports, setReports] = useState<RiskReport[]>([])
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [useEmbeddedSettings, setUseEmbeddedSettings] = useState(true)
@@ -99,15 +106,15 @@ export default function Home() {
       }
 
       const prediction = await predictResponse.json()
-      const newJob = {
-        id: prediction.job_id,
+      const newJob: Job = {
+        id: String(prediction.job_id),
         filename: uploadedFilename,
         status: 'completed',
         uploadedAt: new Date().toLocaleString(),
         progress: 100,
       }
 
-      setJobs([newJob, ...jobs])
+      setJobs((prev) => [newJob, ...prev])
       setSelectedFile(null)
 
       const report: RiskReport = {
@@ -128,8 +135,8 @@ export default function Home() {
         timestamp: new Date().toLocaleString(),
       }
       setReports((prev) => [report, ...prev])
-    } catch (error: any) {
-      setErrorMessage(error.message || 'Upload failed')
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : 'Upload failed')
     } finally {
       setUploading(false)
     }
@@ -204,7 +211,7 @@ export default function Home() {
                   <span>
                     Use settings embedded in G-code
                     <span className="mt-1 block font-normal text-gray-600">
-                      Detected metadata is used automatically; missing values may use validated defaults.
+                      Detected metadata is used automatically; missing values may use generic research defaults.
                     </span>
                   </span>
                 </label>

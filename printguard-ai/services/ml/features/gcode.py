@@ -28,6 +28,31 @@ def _first_bounded_number(
     return None
 
 
+def _last_bounded_number(
+    pattern: str,
+    text: str,
+    minimum: float,
+    maximum: float,
+    *,
+    integer: bool = False,
+    minimum_inclusive: bool = True,
+    flags: int = re.I,
+) -> int | float | None:
+    last_value: int | float | None = None
+    for match in re.finditer(pattern, text, flags):
+        value = float(match.group(1))
+        above_minimum = value >= minimum if minimum_inclusive else value > minimum
+        if not above_minimum or value > maximum:
+            continue
+        if integer:
+            if not value.is_integer():
+                continue
+            last_value = int(value)
+        else:
+            last_value = value
+    return last_value
+
+
 def _metadata_number(
     text: str,
     name: str,
@@ -130,7 +155,7 @@ def extract_gcode_features(gcode_path: str) -> dict:
         integer=True,
     )
     if nozzle_temperature is None:
-        nozzle_temperature = _first_bounded_number(
+        nozzle_temperature = _last_bounded_number(
             rf"\bM10[49]\b[^\n;]*\bS({NUMBER})(?![\d.])",
             text,
             150,
@@ -148,7 +173,7 @@ def extract_gcode_features(gcode_path: str) -> dict:
         integer=True,
     )
     if bed_temperature is None:
-        bed_temperature = _first_bounded_number(
+        bed_temperature = _last_bounded_number(
             rf"\bM1[49]0\b[^\n;]*\bS({NUMBER})(?![\d.])",
             text,
             0,

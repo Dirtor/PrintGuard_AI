@@ -8,7 +8,7 @@ The runnable application lives in this directory. Run application commands from
 The current product is a Web preflight research prototype:
 
 - G-code can use embedded slicer metadata automatically and reports any values
-  supplied by defaults.
+  supplied by generic research defaults.
 - STL requires a complete print profile because STL files do not contain slicer
   or printer settings.
 - PLA and ABS are supported by the core risk model. PETG core scoring is not yet

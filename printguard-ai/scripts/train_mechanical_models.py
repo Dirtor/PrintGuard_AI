@@ -44,6 +44,13 @@ OUT = ROOT / "storage/models"
 
 # Five-fold R² needs at least two real holdout rows per fold to be meaningful.
 MIN_REAL_VALIDATION_ROWS = 10
+REAL_DATA_SOURCES = frozenset(
+    {
+        "open_fdm_3d_printer_dataset",
+        "s00170-025-16359-0_table2",
+    }
+)
+SYNTHETIC_DATA_SOURCES = frozenset({"synthetic_s41598_ranges"})
 
 ALGO_CTORS = {
     "knn": lambda: KNeighborsRegressor(n_neighbors=5),
@@ -109,9 +116,18 @@ def target_provenance_counts(df: pd.DataFrame, metric: str) -> dict[str, int]:
     if "source" not in labeled:
         return {"real": 0, "synthetic": 0}
     sources = labeled["source"].fillna("").astype(str).str.lower()
-    synthetic = sources.str.startswith("synthetic_")
-    real = sources.ne("") & ~synthetic
+    real, synthetic = evidence_source_masks(sources)
     return {"real": int(real.sum()), "synthetic": int(synthetic.sum())}
+
+
+def evidence_source_masks(sources: pd.Series) -> tuple[pd.Series, pd.Series]:
+    known_sources = REAL_DATA_SOURCES | SYNTHETIC_DATA_SOURCES
+    unknown_sources = sorted(set(sources.unique()) - known_sources)
+    if unknown_sources:
+        raise ValueError(
+            "Unknown mechanical data source(s): " + ", ".join(unknown_sources)
+        )
+    return sources.isin(REAL_DATA_SOURCES), sources.isin(SYNTHETIC_DATA_SOURCES)
 
 
 def should_promote(real_target_rows: int, real_validation_r2: float | None) -> bool:
@@ -131,9 +147,8 @@ def combined_recipe_real_validation_r2(
     if "source" not in labeled:
         return None
     sources = labeled["source"].fillna("").astype(str).str.lower()
-    real_positions = np.flatnonzero(
-        (sources.ne("") & ~sources.str.startswith("synthetic_")).to_numpy()
-    )
+    real_sources, _ = evidence_source_masks(sources)
+    real_positions = np.flatnonzero(real_sources.to_numpy())
     if len(real_positions) < MIN_REAL_VALIDATION_ROWS:
         return None
 

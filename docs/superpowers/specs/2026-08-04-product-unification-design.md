@@ -1,6 +1,6 @@
 # PrintGuard AI Product Unification Design
 
-**Date:** 2026-08-04  
+**Date:** 2026-08-04
 **Status:** Approved direction, implementation in progress
 
 ## Decision
@@ -96,4 +96,3 @@ the deployed commit SHA. Completion requires the live version to equal
 - Parameter source and accuracy limitations are visible in the API/UI.
 - Public job listing is disabled in production by default.
 - A clean clone can train, test, build, deploy, and report its commit SHA.
-

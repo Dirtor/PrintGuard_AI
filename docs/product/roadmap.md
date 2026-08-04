@@ -16,7 +16,7 @@ The product is not yet a reliable “print will fail” oracle. Today it is a re
 
 - STL and G-code upload with an end-to-end API and Web report.
 - STL requires a complete slicer/profile input because an STL contains geometry but no printer or slicer settings.
-- G-code reads supported embedded metadata and extrusion-move speed. Missing values are reported and filled with validated defaults; users can deliberately override the complete settings form.
+- G-code reads supported embedded metadata and extrusion-move speed. Missing values are reported and filled with generic research defaults; users can deliberately override the complete settings form.
 - PLA and ABS core risk scoring, ranked failure-mode guidance, parameter provenance, effective settings, and human-readable recommendations.
 - Experimental mechanical-property estimates are kept separate from the overall file-risk score and are hidden when model artifacts are unavailable.
 - PETG can be parsed by the experimental research pipeline, but core PETG risk submission remains disabled until validated.

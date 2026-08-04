@@ -522,6 +522,21 @@ def test_gcode_parser_prefers_valid_print_speed_metadata(tmp_path):
     assert parsed["print_speed"] == 45
 
 
+def test_gcode_parser_uses_final_print_temperature_after_warmup(tmp_path):
+    gcode_path = tmp_path / "warmup-then-print.gcode"
+    gcode_path.write_text(
+        "M104 S150\n"
+        "M140 S45\n"
+        "M109 S210\n"
+        "M190 S60\n"
+    )
+
+    parsed = extract_gcode_features(str(gcode_path))
+
+    assert parsed["nozzle_temperature"] == 210
+    assert parsed["bed_temperature"] == 60
+
+
 def test_prefixed_gcode_metadata_keys_are_ignored_and_defaulted(
     tmp_path,
     monkeypatch,

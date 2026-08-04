@@ -35,7 +35,7 @@ def test_non_positive_r2_is_insufficient_evidence():
 
 - [ ] **Step 2: Run tests and verify import/behavior failures**
 
-Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_model_router.py tests/api/test_routing_table.py`  
+Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_model_router.py tests/api/test_routing_table.py`
 Expected: FAIL because the canonical mechanical modules do not exist.
 
 - [ ] **Step 3: Port the progress modules and data under `printguard-ai/`**
@@ -53,8 +53,8 @@ evidence_quality = "insufficient" if confidence == 0 else "limited"
 
 - [ ] **Step 5: Run tests and commit**
 
-Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_model_router.py tests/api/test_routing_table.py`  
-Expected: PASS.  
+Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_model_router.py tests/api/test_routing_table.py`
+Expected: PASS.
 Commit: `feat(ml): port experimental mechanical router`
 
 ### Task 2: Keep experimental mechanics separate from overall file risk
@@ -78,7 +78,7 @@ def test_mechanical_report_does_not_replace_file_risk():
 
 - [ ] **Step 2: Verify the test fails against progress behavior**
 
-Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_predict_endpoint.py`  
+Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_predict_endpoint.py`
 Expected: FAIL because progress behavior overwrites risk with 25/55/85.
 
 - [ ] **Step 3: Implement an optional experimental report**
@@ -89,7 +89,7 @@ recommendations. Mechanical output is attached under `mechanical` with
 
 - [ ] **Step 4: Run the focused and full Python tests**
 
-Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_predict_endpoint.py services/ml/inference/test_failure_inference.py`  
+Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_predict_endpoint.py services/ml/inference/test_failure_inference.py`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -120,7 +120,7 @@ def test_gcode_uses_embedded_parameters_without_manual_form(gcode_path):
 
 - [ ] **Step 2: Run tests and verify the G-code case fails**
 
-Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_parameter_sources.py`  
+Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_parameter_sources.py`
 Expected: FAIL because `print_params` is currently mandatory.
 
 - [ ] **Step 3: Make request parameters optional for G-code only**
@@ -130,7 +130,7 @@ Return `parameter_source` as `user`, `gcode+defaults`, or
 
 - [ ] **Step 4: Run focused and batch tests**
 
-Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_parameter_sources.py && .venv/bin/python scripts/batch_predict_test.py --mode manifest`  
+Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_parameter_sources.py && .venv/bin/python scripts/batch_predict_test.py --mode manifest`
 Expected: PASS and five manifest scenarios complete.
 
 - [ ] **Step 5: Commit**
@@ -153,7 +153,7 @@ keep parameters required, and G-code defaults to embedded settings.
 
 - [ ] **Step 2: Run tests and verify failure before implementation**
 
-Run: `cd printguard-ai/apps/web && npm test -- --run`  
+Run: `cd printguard-ai/apps/web && npm test -- --run`
 Expected: FAIL because the component and test runner are not present.
 
 - [ ] **Step 3: Port/refine the report component and page**
@@ -164,7 +164,7 @@ research estimate, not a calibrated failure probability.
 
 - [ ] **Step 4: Run tests and production build**
 
-Run: `cd printguard-ai/apps/web && npm test -- --run && npm run build`  
+Run: `cd printguard-ai/apps/web && npm test -- --run && npm run build`
 Expected: PASS; Next.js build exits 0.
 
 - [ ] **Step 5: Commit**
@@ -192,7 +192,7 @@ def test_health_exposes_commit(client, monkeypatch):
 
 - [ ] **Step 2: Verify tests fail**
 
-Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_public_api.py`  
+Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_public_api.py`
 Expected: FAIL because listing is public and health omits the commit.
 
 - [ ] **Step 3: Add `EXPOSE_JOB_LISTING` and `APP_COMMIT_SHA` settings**
@@ -201,8 +201,8 @@ Default job listing to false. Keep an explicit development override.
 
 - [ ] **Step 4: Run tests and commit**
 
-Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_public_api.py`  
-Expected: PASS.  
+Run: `cd printguard-ai && .venv/bin/pytest -q tests/api/test_public_api.py`
+Expected: PASS.
 Commit: `fix(api): hide job listing and expose version`
 
 ### Task 6: Make clean deployment reproducible
@@ -224,7 +224,7 @@ and the deploy script prunes safe unused images before loading new ones.
 
 - [ ] **Step 2: Run the contract test and verify failure**
 
-Run: `cd printguard-ai && .venv/bin/pytest -q tests/deploy/test_deploy_contract.py`  
+Run: `cd printguard-ai && .venv/bin/pytest -q tests/deploy/test_deploy_contract.py`
 Expected: FAIL on all missing deployment guarantees.
 
 - [ ] **Step 3: Update CI, Docker, Compose, and docs**
@@ -261,7 +261,7 @@ Commit: `chore(deploy): make unified release reproducible`
 
 - [ ] **Step 1: Inspect scope**
 
-Run: `git status -sb && git diff --check && git diff origin/main...HEAD --stat`  
+Run: `git status -sb && git diff --check && git diff origin/main...HEAD --stat`
 Expected: only the planned unification changes.
 
 - [ ] **Step 2: Push and open a draft PR**
@@ -285,4 +285,3 @@ uploads, then rerun the workflow.
 Compare the live health `commit` to `origin/main`; verify `/`, `/docs`, public
 job listing behavior, one read-only OpenAPI contract, and the Web copy. Do not
 create a user prediction during verification without separate authorization.
-

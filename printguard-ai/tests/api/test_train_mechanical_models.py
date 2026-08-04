@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -24,6 +25,18 @@ def test_synthetic_only_rows_do_not_meet_promotion_gate():
 
     assert counts == {"real": 0, "synthetic": 10}
     assert not training.should_promote(counts["real"], real_validation_r2=0.9)
+
+
+def test_unknown_source_is_rejected_instead_of_aliasing_as_real():
+    rows = pd.DataFrame(
+        {
+            "tensile_strength": range(10),
+            "source": ["renamed_generated_rows"] * 10,
+        }
+    )
+
+    with pytest.raises(ValueError, match="Unknown mechanical data source"):
+        training.target_provenance_counts(rows, "tensile_strength")
 
 
 def test_negative_real_validation_r2_is_not_promoted():
@@ -62,12 +75,12 @@ def test_promotion_validates_combined_training_recipe_on_real_holdouts(tmp_path)
         value for offset in range(5) for value in range(offset, 20, 5)
     ]
     rows.extend(
-        mechanical_row(value, 10 + 2 * value, "adversarial_real")
+        mechanical_row(value, 10 + 2 * value, "open_fdm_3d_printer_dataset")
         for value in interleaved_real_order
     )
     for value in range(20):
         rows.extend(
-            mechanical_row(value, 200 - 2 * value, "synthetic_adversarial")
+            mechanical_row(value, 200 - 2 * value, "synthetic_s41598_ranges")
             for _ in range(8)
         )
     pd.DataFrame(rows).to_csv(dataset, index=False)
@@ -103,7 +116,7 @@ def test_direct_cli_runs_with_sanitized_pythonpath(tmp_path):
                 "elongation": None,
                 "hardness": None,
                 "impact": None,
-                "source": "cli_real_fixture",
+                "source": "open_fdm_3d_printer_dataset",
             }
         )
     pd.DataFrame(rows).to_csv(dataset, index=False)

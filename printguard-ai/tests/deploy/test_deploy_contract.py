@@ -19,6 +19,32 @@ def test_ci_builds_mechanical_models_before_api_image():
     assert dataset < models < api_image
 
 
+def test_production_deploy_is_main_only_and_uses_locked_python():
+    workflow = read(REPOSITORY_ROOT / ".github/workflows/deploy.yml")
+
+    assert "if: github.ref == 'refs/heads/main'" in workflow
+    assert "actions/setup-python@v5" in workflow
+    assert 'python-version: "3.11.5"' in workflow
+    assert "pip install -r requirements.lock.txt" in workflow
+
+
+def test_api_and_worker_images_install_locked_dependencies():
+    api = read(APP_ROOT / "deploy/Dockerfile.api")
+    worker = read(APP_ROOT / "deploy/Dockerfile.worker")
+    lock = read(APP_ROOT / "requirements.lock.txt")
+
+    for dockerfile in (api, worker):
+        assert "COPY requirements.lock.txt ." in dockerfile
+        assert "pip install --no-cache-dir -r requirements.lock.txt" in dockerfile
+    assert "xgboost==3.2.0" in lock
+    assert not any(
+        marker in line
+        for line in lock.splitlines()
+        if line and not line.startswith("#")
+        for marker in (">=", "~=", "<")
+    )
+
+
 def test_api_image_contains_generated_mechanical_models():
     dockerfile = read(APP_ROOT / "deploy/Dockerfile.api")
 

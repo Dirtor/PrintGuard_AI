@@ -28,7 +28,7 @@ describe('preflight inputs', () => {
 
     const embeddedToggle = screen.getByRole('checkbox', { name: /Use settings embedded in G-code/i })
     expect(embeddedToggle).toBeChecked()
-    expect(screen.getByText(/missing values may use validated defaults/i)).toBeInTheDocument()
+    expect(screen.getByText(/missing values may use generic research defaults/i)).toBeInTheDocument()
     expect(screen.queryByLabelText('Layer Height (mm)')).not.toBeInTheDocument()
 
     await user.click(embeddedToggle)
