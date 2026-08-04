@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,30 @@ class FailureAnalysisItem(BaseModel):
     recommendation: str
 
 
+class MechanicalSummary(BaseModel):
+    confidence: float
+    evidence_quality: str
+    risk_level: Literal["low", "medium", "high"]
+    risk_points: List[str]
+
+
+class MechanicalDetail(BaseModel):
+    metric: str
+    label: str
+    value: Optional[float]
+    unit: str
+    model: str
+    r2: Optional[float]
+    status: Literal["ok", "experimental", "unavailable"]
+
+
+class MechanicalReport(BaseModel):
+    material: str
+    experimental: Literal[True]
+    summary: MechanicalSummary
+    details: List[MechanicalDetail]
+
+
 class PredictResponse(BaseModel):
     job_id: str
     status: str
@@ -33,6 +57,7 @@ class PredictResponse(BaseModel):
     recommendations: List[str]
     features: Dict[str, Any]
     model: str
+    mechanical: Optional[MechanicalReport] = None
 
 
 class JobResponse(BaseModel):

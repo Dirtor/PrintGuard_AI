@@ -45,4 +45,5 @@ def predict(request: PredictRequest):
         recommendations=result["recommendations"],
         features=result["features"],
         model=result["model"],
+        mechanical=result.get("mechanical"),
     )

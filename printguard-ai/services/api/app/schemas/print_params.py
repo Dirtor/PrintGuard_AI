@@ -13,7 +13,7 @@ class PrintParams(BaseModel):
     nozzle_temperature: int = Field(..., ge=150, le=300, description="Nozzle temperature in °C")
     bed_temperature: int = Field(..., ge=0, le=150, description="Bed temperature in °C")
     print_speed: int = Field(..., ge=1, le=200, description="Print speed in mm/s")
-    material: Literal["pla", "abs"] = Field(..., description="Filament material")
+    material: Literal["pla", "abs", "petg"] = Field(..., description="Filament material")
     fan_speed: int = Field(..., ge=0, le=100, description="Part cooling fan speed percentage")
 
     def to_feature_dict(self) -> dict:
