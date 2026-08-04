@@ -249,11 +249,12 @@ def synthesize_mtml_rows(n_per_material: int = 24, seed: int = 20260801) -> list
     return rows
 
 
-def build() -> pd.DataFrame:
+def build(n_synthetic_per_material: int = 40) -> pd.DataFrame:
+    # Real rows (~79) + 40×3 synthetic ≈ 200 total.
     rows = []
     rows.extend(load_open_fdm_rows())
     rows.extend(load_ogunsanya_pla_rows())
-    rows.extend(synthesize_mtml_rows(n_per_material=24))
+    rows.extend(synthesize_mtml_rows(n_per_material=n_synthetic_per_material))
     df = pd.DataFrame(rows, columns=COLUMNS)
     # Canonical material casing
     df["material"] = df["material"].str.lower()
