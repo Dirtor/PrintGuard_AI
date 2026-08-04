@@ -12,6 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from services.api.app.api import routes_predict
 from services.api.app.schemas.predict import PredictRequest
 from services.api.app.services import prediction_service
+from services.ml.features.common import encode_infill_pattern, encode_material
 from services.ml.features.gcode import extract_gcode_features
 from services.worker.tasks import run_prediction as run_prediction_module
 
@@ -383,6 +384,49 @@ def test_gcode_material_variant_does_not_alias_to_supported_prefix(
     )
 
 
+def test_gcode_material_value_with_spaces_is_rejected_in_full(
+    tmp_path,
+    monkeypatch,
+):
+    gcode_path = tmp_path / "pla-plus-words.gcode"
+    gcode_path.write_text("; filament_type = PLA Plus\n")
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("core model inference must not run for PLA Plus")
+
+    monkeypatch.setattr(run_prediction_module, "predict", fail_if_called)
+
+    with pytest.raises(ValueError) as exc_info:
+        run_prediction_module.run_prediction(str(gcode_path))
+
+    assert str(exc_info.value) == (
+        "Unsupported material for core risk prediction: pla plus"
+    )
+
+
+def test_gcode_unsupported_infill_pattern_is_rejected_before_inference(
+    tmp_path,
+    monkeypatch,
+):
+    gcode_path = tmp_path / "gyroid.gcode"
+    gcode_path.write_text(
+        "; filament_type = PLA\n"
+        "; infill_pattern = gyroid\n"
+    )
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("core model inference must not run for gyroid")
+
+    monkeypatch.setattr(run_prediction_module, "predict", fail_if_called)
+
+    with pytest.raises(ValueError) as exc_info:
+        run_prediction_module.run_prediction(str(gcode_path))
+
+    assert str(exc_info.value) == (
+        "Unsupported infill pattern for core risk prediction: gyroid"
+    )
+
+
 def test_predict_route_returns_400_for_unsupported_material_override(
     tmp_path,
     monkeypatch,
@@ -433,6 +477,54 @@ def test_gcode_parser_prefers_valid_print_speed_metadata(tmp_path):
     parsed = extract_gcode_features(str(gcode_path))
 
     assert parsed["print_speed"] == 45
+
+
+def test_prefixed_gcode_metadata_keys_are_ignored_and_defaulted(
+    tmp_path,
+    monkeypatch,
+):
+    gcode_path = tmp_path / "prefixed-keys.gcode"
+    gcode_path.write_text(
+        "; first_layer_height = 0.3\n"
+        "; first_layer_bed_temperature = 90\n"
+        "; filament_type = PLA\n"
+    )
+    stub_inference(monkeypatch)
+
+    result = run_prediction_module.run_prediction(str(gcode_path))
+
+    assert "layer_height" not in result["extracted_features"]
+    assert "bed_temperature" not in result["extracted_features"]
+    assert "layer_height" in result["defaulted_parameters"]
+    assert "bed_temperature" in result["defaulted_parameters"]
+    assert result["effective_print_params"]["layer_height"] == 0.2
+    assert result["effective_print_params"]["bed_temperature"] == 65
+
+
+@pytest.mark.parametrize(
+    ("value", "encoded"),
+    [("abs", 0), ("pla", 1), (0, 0), (1, 1)],
+)
+def test_material_encoder_preserves_supported_values(value, encoded):
+    assert encode_material(value) == encoded
+
+
+@pytest.mark.parametrize(
+    ("value", "encoded"),
+    [("grid", 0), ("honeycomb", 1), (0, 0), (1, 1)],
+)
+def test_infill_encoder_preserves_supported_values(value, encoded):
+    assert encode_infill_pattern(value) == encoded
+
+
+def test_material_encoder_rejects_unknown_values():
+    with pytest.raises(ValueError, match="Unsupported material value: tpu"):
+        encode_material("tpu")
+
+
+def test_infill_encoder_rejects_unknown_values():
+    with pytest.raises(ValueError, match="Unsupported infill pattern value: gyroid"):
+        encode_infill_pattern("gyroid")
 
 
 def test_invalid_gcode_numeric_metadata_is_ignored_and_defaulted(

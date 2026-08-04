@@ -13,8 +13,9 @@ def _first_bounded_number(
     *,
     integer: bool = False,
     minimum_inclusive: bool = True,
+    flags: int = re.I,
 ) -> int | float | None:
-    for match in re.finditer(pattern, text, re.I):
+    for match in re.finditer(pattern, text, flags):
         value = float(match.group(1))
         above_minimum = value >= minimum if minimum_inclusive else value > minimum
         if not above_minimum or value > maximum:
@@ -36,7 +37,7 @@ def _metadata_number(
     integer: bool = False,
     minimum_inclusive: bool = True,
 ) -> int | float | None:
-    pattern = rf";?\s*{re.escape(name)}\s*=\s*({NUMBER})(?![\d.])"
+    pattern = rf"^\s*;?\s*{re.escape(name)}\s*=\s*({NUMBER})\s*$"
     return _first_bounded_number(
         pattern,
         text,
@@ -44,7 +45,17 @@ def _metadata_number(
         maximum,
         integer=integer,
         minimum_inclusive=minimum_inclusive,
+        flags=re.I | re.M,
     )
+
+
+def _metadata_text(text: str, name: str) -> str | None:
+    pattern = rf"^\s*;?\s*{re.escape(name)}\s*=\s*(.*?)\s*$"
+    match = re.search(pattern, text, re.I | re.M)
+    if not match:
+        return None
+    value = match.group(1).strip().lower()
+    return value or None
 
 
 def _extrusion_print_speed(text: str) -> int | None:
@@ -141,13 +152,9 @@ def extract_gcode_features(gcode_path: str) -> dict:
     if infill_density is not None:
         features["infill_density"] = infill_density
 
-    pattern_match = re.search(
-        r";?\s*infill_pattern\s*=\s*([A-Za-z_]+)",
-        text,
-        re.I,
-    )
-    if pattern_match:
-        features["infill_pattern"] = pattern_match.group(1).lower()
+    infill_pattern = _metadata_text(text, "infill_pattern")
+    if infill_pattern is not None:
+        features["infill_pattern"] = infill_pattern
 
     wall_thickness = _metadata_number(
         text,
@@ -169,12 +176,8 @@ def extract_gcode_features(gcode_path: str) -> dict:
     if fan_speed is not None:
         features["fan_speed"] = fan_speed
 
-    material_match = re.search(
-        r";?\s*filament_type\s*=\s*([A-Za-z0-9_.+-]+)",
-        text,
-        re.I,
-    )
-    if material_match:
-        features["material"] = material_match.group(1).lower()
+    material = _metadata_text(text, "filament_type")
+    if material is not None:
+        features["material"] = material
 
     return features

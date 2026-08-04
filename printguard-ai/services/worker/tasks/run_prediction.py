@@ -77,6 +77,12 @@ def run_prediction(
         raise ValueError("PETG core risk prediction is not yet validated")
     if material not in {"pla", "abs"}:
         raise ValueError(f"Unsupported material for core risk prediction: {material}")
+    infill_pattern = str(effective_print_params["infill_pattern"]).strip().lower()
+    if infill_pattern not in {"grid", "honeycomb"}:
+        raise ValueError(
+            "Unsupported infill pattern for core risk prediction: "
+            f"{infill_pattern}"
+        )
 
     feature_vector = build_feature_vector(raw_features, user_params=print_params)
     geometry_context = {k: raw_features[k] for k in METADATA_KEYS if k in raw_features}
