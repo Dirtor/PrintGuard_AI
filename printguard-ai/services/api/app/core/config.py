@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     model_path: str = str(MODEL_PATH)
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    expose_job_listing: bool = False
+    app_commit_sha: str = "unknown"
 
     @property
     def cors_origin_list(self) -> list[str]:
