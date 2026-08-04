@@ -100,6 +100,31 @@ def test_print_params_accepts_petg():
     assert params.material == "petg"
 
 
+def test_predict_route_rejects_petg_before_core_model_inference(tmp_path, monkeypatch):
+    model_path = tmp_path / "model.stl"
+    model_path.write_text("placeholder")
+    monkeypatch.setattr(prediction_service, "STORAGE_ROOT", tmp_path)
+    monkeypatch.setattr(routes_predict, "create_job_id", lambda: "JOB-PETG")
+    monkeypatch.setattr(
+        "services.worker.tasks.run_prediction.analyze_stl",
+        lambda _file_path: {"source": "stl"},
+    )
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("core model inference must not run for PETG")
+
+    monkeypatch.setattr("services.worker.tasks.run_prediction.predict", fail_if_called)
+
+    with pytest.raises(routes_predict.HTTPException) as exc_info:
+        routes_predict.predict(
+            PredictRequest(file_path=str(model_path), print_params=print_params("petg"))
+        )
+
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.detail == "PETG core risk prediction is not yet validated"
+    assert routes_predict.job_store.get("JOB-PETG")["status"] == "failed"
+
+
 def test_predict_response_allows_mechanical_report_to_be_omitted():
     response = PredictResponse(job_id="JOB-123", **core_result())
 
@@ -235,3 +260,44 @@ def test_predict_route_returns_attached_mechanical_report(monkeypatch):
 
     assert response.mechanical is not None
     assert response.mechanical.experimental is True
+
+
+def test_predict_route_omits_invalid_optional_mechanics_before_persisting(monkeypatch):
+    report = {"experimental": True, **mechanical_result()}
+    report["details"][0]["r2"] = "not-a-number"
+    raw_result = {**core_result(), "mechanical": report}
+    monkeypatch.setattr(routes_predict, "create_job_id", lambda: "JOB-BAD-MECHANICS")
+    monkeypatch.setattr(
+        routes_predict,
+        "execute_prediction",
+        lambda *args, **kwargs: raw_result,
+    )
+
+    response = routes_predict.predict(
+        PredictRequest(file_path="storage/uploads/model.stl", print_params=print_params())
+    )
+    stored = routes_predict.job_store.get("JOB-BAD-MECHANICS")
+
+    assert response.mechanical is None
+    assert stored["status"] == "completed"
+    assert stored["result"] == response.dict()
+
+
+def test_predict_route_fails_job_before_persisting_invalid_core_response(monkeypatch):
+    raw_result = {**core_result(), "risk_score": "not-a-number", "mechanical": None}
+    monkeypatch.setattr(routes_predict, "create_job_id", lambda: "JOB-BAD-CORE")
+    monkeypatch.setattr(
+        routes_predict,
+        "execute_prediction",
+        lambda *args, **kwargs: raw_result,
+    )
+
+    with pytest.raises(routes_predict.HTTPException) as exc_info:
+        routes_predict.predict(
+            PredictRequest(file_path="storage/uploads/model.stl", print_params=print_params())
+        )
+
+    stored = routes_predict.job_store.get("JOB-BAD-CORE")
+    assert exc_info.value.status_code == 500
+    assert stored["status"] == "failed"
+    assert stored["result"] is None

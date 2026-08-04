@@ -34,6 +34,8 @@ def run_prediction(
 
     if not print_params:
         raise ValueError("print_params is required")
+    if str(print_params.get("material", "")).strip().lower() == "petg":
+        raise ValueError("PETG core risk prediction is not yet validated")
 
     suffix = path.suffix.lower()
     if suffix == ".stl":
