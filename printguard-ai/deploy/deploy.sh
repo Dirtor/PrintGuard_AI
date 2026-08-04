@@ -49,6 +49,7 @@ rsync -avz --delete \
   --exclude 'apps/web/.next' \
   --exclude 'apps/web/node_modules' \
   --exclude '.git' \
+  --exclude 'storage/' \
   --exclude '*.log' \
   --exclude '__pycache__' \
   "${ROOT_DIR}/" "${SSH_TARGET}:${REMOTE_DIR}/"

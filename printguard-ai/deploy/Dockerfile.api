@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY services/ ./services/
 COPY packages/ ./packages/
 COPY data/ ./data/
+COPY storage/models/ ./storage/models/
 
 ENV PYTHONPATH=/app
 ENV PYTHONUNBUFFERED=1

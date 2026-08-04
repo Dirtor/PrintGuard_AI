@@ -3,6 +3,25 @@
 The runnable application lives in this directory. Run application commands from
 `printguard-ai/` unless a section says otherwise.
 
+## Current Product Boundary
+
+The current product is a Web preflight research prototype:
+
+- G-code can use embedded slicer metadata automatically and reports any values
+  supplied by defaults.
+- STL requires a complete print profile because STL files do not contain slicer
+  or printer settings.
+- PLA and ABS are supported by the core risk model. PETG core scoring is not yet
+  validated and remains disabled.
+- Overhang, thin-wall, orientation, and support findings are not yet computed
+  from mesh geometry. Existing related messages are parameter/complexity
+  heuristics and must not be described as geometry detection.
+
+The baseline bundle reports MAE 6.44 and R² 0.780 on a 14-row internal holdout
+against a constructed research score. This is not real-world failure accuracy
+or a calibrated probability. See `../docs/product/roadmap.md` for the evidence
+limits and the Web preflight → slicer assistant → real-time guard sequence.
+
 ## Layout
 
 ```text
@@ -51,7 +70,9 @@ frontend on port 3000 when npm is available at `.node/bin/npm`:
 ./dev.sh
 ```
 
-The backend health endpoint is `http://127.0.0.1:8000/`. Logs are written to
+The backend health endpoints are `http://127.0.0.1:8000/` and
+`http://127.0.0.1:8000/health`; they include the deployed Git commit when
+`APP_COMMIT_SHA` is set. Logs are written to
 `backend.log` and `frontend.log`.
 
 Services can also be run directly:
