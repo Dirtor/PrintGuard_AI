@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from services.ml.features.common import FEATURE_COLUMNS
 from services.ml.features.gcode import extract_gcode_features
 from services.ml.features.geometry import extract_geometry_features
 from services.ml.features.slicer_params import METADATA_KEYS, build_feature_vector
@@ -32,18 +33,36 @@ def run_prediction(
     if not path.exists():
         raise FileNotFoundError(f"File not found: {file_path}")
 
-    if not print_params:
-        raise ValueError("print_params is required")
-    if str(print_params.get("material", "")).strip().lower() == "petg":
-        raise ValueError("PETG core risk prediction is not yet validated")
-
     suffix = path.suffix.lower()
     if suffix == ".stl":
+        if not print_params:
+            raise ValueError(
+                "STL prediction requires print parameters or a slicer profile"
+            )
         raw_features = analyze_stl(str(path))
+        parameter_source = "user"
+        defaulted_parameters = []
     elif suffix in GCODE_EXTENSIONS:
         raw_features = extract_gcode(str(path))
+        parameter_source = (
+            "gcode+user_overrides" if print_params else "gcode+defaults"
+        )
+        defaulted_parameters = [
+            name
+            for name in FEATURE_COLUMNS
+            if raw_features.get(name) is None
+            and (not print_params or print_params.get(name) is None)
+        ]
     else:
         raise ValueError(f"Unsupported file type for prediction: {suffix}")
+
+    effective_material = (
+        print_params.get("material")
+        if print_params and print_params.get("material") is not None
+        else raw_features.get("material")
+    )
+    if str(effective_material or "").strip().lower() == "petg":
+        raise ValueError("PETG core risk prediction is not yet validated")
 
     feature_vector = build_feature_vector(raw_features, user_params=print_params)
     geometry_context = {k: raw_features[k] for k in METADATA_KEYS if k in raw_features}
@@ -56,7 +75,10 @@ def run_prediction(
         "file_name": path.name,
         "source": raw_features.get("source", suffix.lstrip(".")),
         "extracted_features": raw_features,
-        "print_params": print_params,
+        "print_params": feature_vector,
+        "user_print_params": print_params,
+        "parameter_source": parameter_source,
+        "defaulted_parameters": defaulted_parameters,
         **prediction,
         **explanation,
         "status": prediction["status"],

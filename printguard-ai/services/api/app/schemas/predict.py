@@ -10,7 +10,10 @@ from .print_params import PrintParams
 class PredictRequest(BaseModel):
     file_path: str = Field(..., description="Relative or absolute path returned by /upload/")
     file_name: Optional[str] = None
-    print_params: PrintParams = Field(..., description="User-selected slicer and print settings")
+    print_params: Optional[PrintParams] = Field(
+        None,
+        description="Optional user-selected slicer and print settings",
+    )
 
 
 class FailureAnalysisItem(BaseModel):
@@ -57,6 +60,13 @@ class PredictResponse(BaseModel):
     recommendations: List[str]
     features: Dict[str, Any]
     model: str
+    parameter_source: Literal[
+        "gcode+defaults",
+        "gcode+user_overrides",
+        "user",
+        "unknown",
+    ] = "unknown"
+    defaulted_parameters: List[str] = Field(default_factory=list)
     mechanical: Optional[MechanicalReport] = None
 
 

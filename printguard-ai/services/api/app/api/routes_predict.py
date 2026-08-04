@@ -22,6 +22,8 @@ def _validate_response(job_id: str, result: dict) -> PredictResponse:
         "recommendations": result["recommendations"],
         "features": result["features"],
         "model": result["model"],
+        "parameter_source": result.get("parameter_source", "unknown"),
+        "defaulted_parameters": result.get("defaulted_parameters", []),
         "mechanical": result.get("mechanical"),
     }
 
@@ -46,7 +48,11 @@ def predict(request: PredictRequest):
         result = execute_prediction(
             request.file_path,
             job_id=job_id,
-            print_params=request.print_params.to_feature_dict(),
+            print_params=(
+                request.print_params.to_feature_dict()
+                if request.print_params is not None
+                else None
+            ),
         )
         response = _validate_response(job_id, result)
         job_store.complete(job_id, response.dict())
