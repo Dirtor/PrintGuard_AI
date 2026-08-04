@@ -14,9 +14,13 @@ services:
     environment:
       - CORS_ORIGINS=${CORS_ORIGINS:-http://47.84.225.91}
       - SECRET_KEY=${SECRET_KEY:-CHANGE_ME_IN_PRODUCTION}
+      - APP_COMMIT_SHA=${APP_COMMIT_SHA:-unknown}
+      - EXPOSE_JOB_LISTING=${EXPOSE_JOB_LISTING:-false}
     volumes:
-      - ./storage:/app/storage
-      - ./data:/app/data
+      - ./storage/uploads:/app/storage/uploads
+      - ./storage/frames:/app/storage/frames
+      - ./storage/gcode:/app/storage/gcode
+      - ./storage/reports:/app/storage/reports
     depends_on:
       - redis
 
@@ -27,8 +31,10 @@ services:
     image: printguard-ai-worker:latest
     restart: unless-stopped
     volumes:
-      - ./storage:/app/storage
-      - ./data:/app/data
+      - ./storage/uploads:/app/storage/uploads
+      - ./storage/frames:/app/storage/frames
+      - ./storage/gcode:/app/storage/gcode
+      - ./storage/reports:/app/storage/reports
     depends_on:
       - redis
       - api

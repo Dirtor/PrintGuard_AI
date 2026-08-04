@@ -25,6 +25,15 @@ def _read_triangle_count(path: Path) -> int:
 
     with path.open("rb") as handle:
         header = handle.read(84)
-        if len(header) < 84:
-            return 0
-        return struct.unpack("<I", header[80:84])[0]
+        if len(header) >= 84:
+            declared_count = struct.unpack("<I", header[80:84])[0]
+            expected_binary_size = 84 + declared_count * 50
+            if expected_binary_size == path.stat().st_size:
+                return declared_count
+
+    with path.open("r", encoding="utf-8", errors="ignore") as handle:
+        return sum(
+            1
+            for line in handle
+            if line.lstrip().lower().startswith("facet normal")
+        )

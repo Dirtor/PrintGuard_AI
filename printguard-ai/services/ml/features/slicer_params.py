@@ -26,8 +26,31 @@ def extract_slicer_params(profile: dict | None = None) -> dict:
     return normalize_features(merged)
 
 
+def build_effective_print_params(
+    raw_features: dict,
+    user_params: dict | None = None,
+) -> dict:
+    """Return engineering-unit settings after file, user, and default precedence."""
+    effective = dict(DEFAULT_FEATURES)
+    effective.update(
+        {
+            name: raw_features[name]
+            for name in FEATURE_COLUMNS
+            if raw_features.get(name) is not None
+        }
+    )
+    if user_params:
+        effective.update(
+            {
+                name: user_params[name]
+                for name in FEATURE_COLUMNS
+                if user_params.get(name) is not None
+            }
+        )
+    return effective
+
+
 def build_feature_vector(raw_features: dict, user_params: dict | None = None) -> dict:
     """Return normalized features used by the baseline model."""
-    if user_params:
-        raw_features = merge_file_and_user_features(raw_features, user_params)
-    return normalize_features(raw_features)
+    effective = build_effective_print_params(raw_features, user_params)
+    return normalize_features(effective)

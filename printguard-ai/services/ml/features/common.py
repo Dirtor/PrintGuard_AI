@@ -29,14 +29,20 @@ def encode_material(value) -> int:
     if isinstance(value, (int, float)) and value in (0, 1):
         return int(value)
     text = str(value).strip().lower()
-    return {"abs": 0, "pla": 1}.get(text, 0)
+    mapping = {"abs": 0, "pla": 1}
+    if text not in mapping:
+        raise ValueError(f"Unsupported material value: {text}")
+    return mapping[text]
 
 
 def encode_infill_pattern(value) -> int:
     if isinstance(value, (int, float)) and value in (0, 1):
         return int(value)
     text = str(value).strip().lower()
-    return {"grid": 0, "honeycomb": 1}.get(text, 0)
+    mapping = {"grid": 0, "honeycomb": 1}
+    if text not in mapping:
+        raise ValueError(f"Unsupported infill pattern value: {text}")
+    return mapping[text]
 
 
 def normalize_features(raw: dict) -> dict:
@@ -49,7 +55,7 @@ def normalize_features(raw: dict) -> dict:
 
     return {
         "layer_height": layer_height,
-        "wall_thickness": int(merged["wall_thickness"]),
+        "wall_thickness": float(merged["wall_thickness"]),
         "infill_density": int(merged["infill_density"]),
         "infill_pattern": encode_infill_pattern(merged["infill_pattern"]),
         "nozzle_temperature": int(merged["nozzle_temperature"]),

@@ -8,6 +8,7 @@
 **/.next/
 **/build/
 **/dist/
+*.tsbuildinfo
 *.log
 
 # Local secrets

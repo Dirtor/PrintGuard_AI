@@ -3,24 +3,22 @@
 import { Upload, AlertCircle, CheckCircle2, Clock } from 'lucide-react'
 import { useState } from 'react'
 
+import { RiskReportPanel, type RiskReport } from '../components/RiskReportPanel'
+import { createPredictPayload, type FileType, type PrintParams } from '../lib/preflight'
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
 
-type Material = 'pla' | 'abs'
+type Material = PrintParams['material']
 type InfillPattern = 'grid' | 'honeycomb'
-
-interface PrintParams {
-  layer_height: number
-  wall_thickness: number
-  infill_density: number
-  infill_pattern: InfillPattern
-  nozzle_temperature: number
-  bed_temperature: number
-  print_speed: number
-  material: Material
-  fan_speed: number
+type Job = {
+  id: string
+  filename: string
+  status: 'processing' | 'completed'
+  uploadedAt: string
+  progress: number
 }
 
-const MATERIAL_PRESETS: Record<Material, Pick<PrintParams, 'nozzle_temperature' | 'bed_temperature' | 'fan_speed'>> = {
+const MATERIAL_PRESETS: Record<Exclude<Material, 'petg'>, Pick<PrintParams, 'nozzle_temperature' | 'bed_temperature' | 'fan_speed'>> = {
   pla: { nozzle_temperature: 210, bed_temperature: 60, fan_speed: 100 },
   abs: { nozzle_temperature: 240, bed_temperature: 90, fan_speed: 0 },
 }
@@ -36,9 +34,10 @@ const DEFAULT_PRINT_PARAMS: PrintParams = {
 }
 
 export default function Home() {
-  const [jobs, setJobs] = useState<any[]>([])
-  const [reports, setReports] = useState<any[]>([])
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [reports, setReports] = useState<RiskReport[]>([])
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [useEmbeddedSettings, setUseEmbeddedSettings] = useState(true)
   const [printParams, setPrintParams] = useState<PrintParams>(DEFAULT_PRINT_PARAMS)
   const [uploading, setUploading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -46,12 +45,19 @@ export default function Home() {
   const updatePrintParam = <K extends keyof PrintParams>(key: K, value: PrintParams[K]) => {
     setPrintParams((prev) => {
       const next = { ...prev, [key]: value }
-      if (key === 'material') {
-        Object.assign(next, MATERIAL_PRESETS[value as Material])
+      if (key === 'material' && value !== 'petg') {
+        Object.assign(next, MATERIAL_PRESETS[value as Exclude<Material, 'petg'>])
       }
       return next
     })
   }
+
+  const selectedFileType: FileType | null = selectedFile
+    ? selectedFile.name.toLowerCase().endsWith('.stl')
+      ? 'stl'
+      : 'gcode'
+    : null
+  const showPrintSettings = selectedFileType !== 'gcode' || !useEmbeddedSettings
 
   const handleNewJob = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -85,11 +91,13 @@ export default function Home() {
       const predictResponse = await fetch(`${API_BASE_URL}/predict/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          file_path: savedPath,
-          file_name: uploadedFilename,
-          print_params: printParams,
-        }),
+        body: JSON.stringify(createPredictPayload({
+          filePath: savedPath,
+          fileName: uploadedFilename,
+          fileType: selectedFileType ?? 'stl',
+          useEmbeddedSettings,
+          printParams,
+        })),
       })
 
       if (!predictResponse.ok) {
@@ -98,18 +106,18 @@ export default function Home() {
       }
 
       const prediction = await predictResponse.json()
-      const newJob = {
-        id: prediction.job_id,
+      const newJob: Job = {
+        id: String(prediction.job_id),
         filename: uploadedFilename,
         status: 'completed',
         uploadedAt: new Date().toLocaleString(),
         progress: 100,
       }
 
-      setJobs([newJob, ...jobs])
+      setJobs((prev) => [newJob, ...prev])
       setSelectedFile(null)
 
-      const report = {
+      const report: RiskReport = {
         id: `RPT-${Date.now()}`,
         jobId: prediction.job_id,
         filename: uploadedFilename,
@@ -120,12 +128,15 @@ export default function Home() {
         failureAnalysis: prediction.failure_analysis || [],
         failureReasons: prediction.failure_reasons,
         recommendations: prediction.recommendations,
-        printParams: { ...printParams },
+        parameterSource: prediction.parameter_source || 'unknown',
+        defaultedParameters: prediction.defaulted_parameters || [],
+        effectivePrintParams: prediction.effective_print_params,
+        mechanical: prediction.mechanical || null,
         timestamp: new Date().toLocaleString(),
       }
       setReports((prev) => [report, ...prev])
-    } catch (error: any) {
-      setErrorMessage(error.message || 'Upload failed')
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : 'Upload failed')
     } finally {
       setUploading(false)
     }
@@ -145,7 +156,10 @@ export default function Home() {
             File-first 3D Printing Risk Prediction
           </p>
           <p className="text-lg text-gray-500 max-w-2xl mx-auto">
-            Upload your STL or G-code file and configure print settings to get a personalized risk analysis.
+            Upload an STL or G-code file for a transparent, file-first preflight review.
+          </p>
+          <p className="mt-3 text-sm text-gray-500">
+            The current score is a research estimate, not a calibrated probability of real print failure.
           </p>
         </div>
       </div>
@@ -168,7 +182,10 @@ export default function Home() {
                 id="file-upload"
                 type="file"
                 accept=".stl,.gcode,.gco,.nc"
-                onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  setSelectedFile(e.target.files?.[0] ?? null)
+                  setUseEmbeddedSettings(true)
+                }}
                 className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200"
               />
               {selectedFile && (
@@ -176,7 +193,37 @@ export default function Home() {
               )}
             </div>
 
-            <div className="rounded-xl border-2 border-gray-200 p-5 space-y-4">
+            {selectedFileType === 'stl' && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+                STL does not contain slicer or printer settings. Complete every field below so the preflight can evaluate the intended print setup.
+              </div>
+            )}
+
+            {selectedFileType === 'gcode' && (
+              <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-4">
+                <label className="flex cursor-pointer items-start gap-3 text-sm font-medium text-gray-900">
+                  <input
+                    type="checkbox"
+                    checked={useEmbeddedSettings}
+                    onChange={(event) => setUseEmbeddedSettings(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span>
+                    Use settings embedded in G-code
+                    <span className="mt-1 block font-normal text-gray-600">
+                      Detected metadata is used automatically; missing values may use generic research defaults.
+                    </span>
+                  </span>
+                </label>
+                {!useEmbeddedSettings && (
+                  <p className="mt-3 text-sm text-amber-800">
+                    Manual override is active: all displayed fields will override the detected G-code settings.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {showPrintSettings && <div className="rounded-xl border-2 border-gray-200 p-5 space-y-4">
               <div>
                 <h3 className="text-lg font-semibold text-gray-900">Print Settings</h3>
                 <p className="text-sm text-gray-500 mt-1">
@@ -192,11 +239,13 @@ export default function Home() {
                   <select
                     id="material"
                     value={printParams.material}
+                    required
                     onChange={(e) => updatePrintParam('material', e.target.value as Material)}
                     className={inputClass}
                   >
                     <option value="pla">PLA</option>
                     <option value="abs">ABS</option>
+                    <option value="petg" disabled>PETG — not yet validated</option>
                   </select>
                 </div>
 
@@ -211,6 +260,7 @@ export default function Home() {
                     min="0.05"
                     max="1"
                     value={printParams.layer_height}
+                    required
                     onChange={(e) => updatePrintParam('layer_height', parseFloat(e.target.value))}
                     className={inputClass}
                   />
@@ -226,6 +276,7 @@ export default function Home() {
                     min="1"
                     max="10"
                     value={printParams.wall_thickness}
+                    required
                     onChange={(e) => updatePrintParam('wall_thickness', parseInt(e.target.value, 10))}
                     className={inputClass}
                   />
@@ -241,6 +292,7 @@ export default function Home() {
                     min="0"
                     max="100"
                     value={printParams.infill_density}
+                    required
                     onChange={(e) => updatePrintParam('infill_density', parseInt(e.target.value, 10))}
                     className={inputClass}
                   />
@@ -253,6 +305,7 @@ export default function Home() {
                   <select
                     id="infill_pattern"
                     value={printParams.infill_pattern}
+                    required
                     onChange={(e) => updatePrintParam('infill_pattern', e.target.value as InfillPattern)}
                     className={inputClass}
                   >
@@ -271,6 +324,7 @@ export default function Home() {
                     min="1"
                     max="200"
                     value={printParams.print_speed}
+                    required
                     onChange={(e) => updatePrintParam('print_speed', parseInt(e.target.value, 10))}
                     className={inputClass}
                   />
@@ -286,6 +340,7 @@ export default function Home() {
                     min="150"
                     max="300"
                     value={printParams.nozzle_temperature}
+                    required
                     onChange={(e) => updatePrintParam('nozzle_temperature', parseInt(e.target.value, 10))}
                     className={inputClass}
                   />
@@ -301,6 +356,7 @@ export default function Home() {
                     min="0"
                     max="150"
                     value={printParams.bed_temperature}
+                    required
                     onChange={(e) => updatePrintParam('bed_temperature', parseInt(e.target.value, 10))}
                     className={inputClass}
                   />
@@ -316,15 +372,16 @@ export default function Home() {
                     min="0"
                     max="100"
                     value={printParams.fan_speed}
+                    required
                     onChange={(e) => updatePrintParam('fan_speed', parseInt(e.target.value, 10))}
                     className={inputClass}
                   />
                 </div>
               </div>
-            </div>
+            </div>}
 
             {errorMessage && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                 {errorMessage}
               </div>
             )}
@@ -376,160 +433,7 @@ export default function Home() {
 
           {reports.length > 0 ? (
             <div className="space-y-6">
-              {reports.slice(0, 1).map((report) => (
-                <div key={report.id} className="space-y-6">
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <p className="text-sm text-gray-600">File</p>
-                    <p className="font-semibold text-gray-900">{report.filename}</p>
-                    <p className="text-xs text-gray-500 mt-1">{report.timestamp}</p>
-                  </div>
-
-                  {report.printParams && (
-                    <div className="p-4 bg-blue-50 rounded-lg">
-                      <p className="font-semibold text-gray-900 mb-2">Print Settings Used</p>
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-gray-700">
-                        <span>Material: {String(report.printParams.material).toUpperCase()}</span>
-                        <span>Layer: {report.printParams.layer_height} mm</span>
-                        <span>Speed: {report.printParams.print_speed} mm/s</span>
-                        <span>Infill: {report.printParams.infill_density}%</span>
-                        <span>Nozzle: {report.printParams.nozzle_temperature}°C</span>
-                        <span>Bed: {report.printParams.bed_temperature}°C</span>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <p className="font-semibold text-gray-900">Overall Risk Score</p>
-                      <span
-                        className={`text-3xl font-bold ${
-                          report.riskScore < 40
-                            ? 'text-green-600'
-                            : report.riskScore < 70
-                              ? 'text-amber-600'
-                              : 'text-red-600'
-                        }`}
-                      >
-                        {report.riskScore}%
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                      <div
-                        className={`h-full transition-all ${
-                          report.riskScore < 40
-                            ? 'bg-green-500'
-                            : report.riskScore < 70
-                              ? 'bg-amber-500'
-                              : 'bg-red-500'
-                        }`}
-                        style={{ width: `${report.riskScore}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-xs text-gray-500 mt-2">
-                      <span>Low</span>
-                      <span>Medium</span>
-                      <span>High</span>
-                    </div>
-                  </div>
-
-                  <div
-                    className={`p-4 rounded-lg ${
-                      report.riskScore < 40
-                        ? 'bg-green-50 border-l-4 border-green-500'
-                        : report.riskScore < 70
-                          ? 'bg-amber-50 border-l-4 border-amber-500'
-                          : 'bg-red-50 border-l-4 border-red-500'
-                    }`}
-                  >
-                    <p className="font-semibold text-gray-900">{report.status}</p>
-                  </div>
-
-                  {report.failureCategories?.length > 0 && (
-                    <div>
-                      <p className="font-semibold text-gray-900 mb-3">Risk Categories</p>
-                      <div className="flex flex-wrap gap-2">
-                        {report.failureCategories.map((category: string, idx: number) => (
-                          <span
-                            key={idx}
-                            className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-sm font-medium"
-                          >
-                            {category}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <p className="font-semibold text-gray-900 mb-3">Failure Mode Analysis</p>
-                    <div className="space-y-3">
-                      {(report.failureAnalysis?.length > 0
-                        ? report.failureAnalysis
-                        : report.failureTypes.map((type: string) => ({ type, category: '', likelihood: 0, reason: '', recommendation: '' }))
-                      ).map((item: { type: string; category?: string; likelihood?: number; reason?: string; recommendation?: string }, idx: number) => (
-                        <div key={idx} className="p-4 bg-red-50 rounded-lg border border-red-100">
-                          <div className="flex items-start justify-between gap-3 mb-2">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0" />
-                              <span className="font-medium text-gray-900">{item.type}</span>
-                            </div>
-                            {item.likelihood ? (
-                              <span className="text-xs font-semibold text-red-700 bg-red-100 px-2 py-0.5 rounded-full flex-shrink-0">
-                                {item.likelihood}% likely
-                              </span>
-                            ) : null}
-                          </div>
-                          {item.category ? (
-                            <p className="text-xs text-amber-700 mb-2 ml-4">{item.category}</p>
-                          ) : null}
-                          {item.likelihood ? (
-                            <div className="ml-4 mb-2 h-1.5 bg-red-100 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-red-500 rounded-full"
-                                style={{ width: `${item.likelihood}%` }}
-                              />
-                            </div>
-                          ) : null}
-                          {item.reason ? (
-                            <p className="text-sm text-gray-600 ml-4 mb-1">{item.reason}</p>
-                          ) : null}
-                          {item.recommendation ? (
-                            <p className="text-sm text-blue-700 ml-4">{item.recommendation}</p>
-                          ) : null}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {report.failureReasons?.length > 0 && (
-                    <div>
-                      <p className="font-semibold text-gray-900 mb-3">Why This Risk Exists</p>
-                      <div className="space-y-2">
-                        {report.failureReasons.map((reason: string, idx: number) => (
-                          <div key={idx} className="flex items-start gap-2 p-2 bg-amber-50 rounded">
-                            <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                            <span className="text-sm text-gray-700">{reason}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <p className="font-semibold text-gray-900 mb-3">Optimization Recommendations</p>
-                    <div className="space-y-2">
-                      {report.recommendations.map((rec: string, idx: number) => (
-                        <div key={idx} className="flex items-start gap-3 p-3 bg-blue-50 rounded">
-                          <div className="w-6 h-6 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold flex-shrink-0">
-                            {idx + 1}
-                          </div>
-                          <p className="text-gray-700 pt-0.5">{rec}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ))}
+              <RiskReportPanel report={reports[0]} />
 
               {reports.length > 1 && (
                 <div className="pt-6 border-t-2 border-gray-200">

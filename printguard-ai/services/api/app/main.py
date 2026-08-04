@@ -26,6 +26,11 @@ app.include_router(routes_jobs.router, prefix="/jobs")
 app.include_router(routes_predict.router, prefix="/predict")
 app.include_router(routes_webcam.router, prefix="/webcam")
 
+@app.get("/health")
 @app.get("/")
 def health_check():
-    return {"status": "ok", "service": "PrintGuard AI API"}
+    return {
+        "status": "ok",
+        "service": "PrintGuard AI API",
+        "commit": settings.app_commit_sha,
+    }
