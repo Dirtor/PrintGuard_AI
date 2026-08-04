@@ -5,7 +5,11 @@ from pathlib import Path
 from services.ml.features.common import FEATURE_COLUMNS
 from services.ml.features.gcode import extract_gcode_features
 from services.ml.features.geometry import extract_geometry_features
-from services.ml.features.slicer_params import METADATA_KEYS, build_feature_vector
+from services.ml.features.slicer_params import (
+    METADATA_KEYS,
+    build_effective_print_params,
+    build_feature_vector,
+)
 from services.ml.inference.explainer import explain_prediction
 from services.ml.inference.predictor import predict
 
@@ -56,12 +60,11 @@ def run_prediction(
     else:
         raise ValueError(f"Unsupported file type for prediction: {suffix}")
 
-    effective_material = (
-        print_params.get("material")
-        if print_params and print_params.get("material") is not None
-        else raw_features.get("material")
+    effective_print_params = build_effective_print_params(
+        raw_features,
+        user_params=print_params,
     )
-    if str(effective_material or "").strip().lower() == "petg":
+    if str(effective_print_params["material"]).strip().lower() == "petg":
         raise ValueError("PETG core risk prediction is not yet validated")
 
     feature_vector = build_feature_vector(raw_features, user_params=print_params)
@@ -75,8 +78,8 @@ def run_prediction(
         "file_name": path.name,
         "source": raw_features.get("source", suffix.lstrip(".")),
         "extracted_features": raw_features,
-        "print_params": feature_vector,
-        "user_print_params": print_params,
+        "print_params": print_params,
+        "effective_print_params": effective_print_params,
         "parameter_source": parameter_source,
         "defaulted_parameters": defaulted_parameters,
         **prediction,

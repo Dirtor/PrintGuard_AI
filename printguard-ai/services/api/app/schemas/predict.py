@@ -67,6 +67,7 @@ class PredictResponse(BaseModel):
         "unknown",
     ] = "unknown"
     defaulted_parameters: List[str] = Field(default_factory=list)
+    effective_print_params: Dict[str, Any] = Field(default_factory=dict)
     mechanical: Optional[MechanicalReport] = None
 
 

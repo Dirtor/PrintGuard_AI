@@ -24,6 +24,7 @@ def _validate_response(job_id: str, result: dict) -> PredictResponse:
         "model": result["model"],
         "parameter_source": result.get("parameter_source", "unknown"),
         "defaulted_parameters": result.get("defaulted_parameters", []),
+        "effective_print_params": result.get("effective_print_params", {}),
         "mechanical": result.get("mechanical"),
     }
 

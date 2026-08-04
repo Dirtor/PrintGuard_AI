@@ -67,6 +67,17 @@ def api_result(parameter_source: str, defaulted_parameters: list[str]) -> dict:
         "mechanical": None,
         "parameter_source": parameter_source,
         "defaulted_parameters": defaulted_parameters,
+        "effective_print_params": {
+            "layer_height": 0.2,
+            "wall_thickness": 2,
+            "infill_density": 79,
+            "infill_pattern": "grid",
+            "nozzle_temperature": 220,
+            "bed_temperature": 65,
+            "print_speed": 40,
+            "material": "abs",
+            "fan_speed": 25,
+        },
     }
 
 
@@ -132,8 +143,19 @@ def test_gcode_without_manual_params_uses_file_values_and_reports_defaults(
     assert result["features"]["layer_height"] == 24.0
     assert result["features"]["nozzle_temperature"] == 205
     assert result["features"]["material"] == 1
-    assert result["print_params"] == result["features"]
-    assert result["user_print_params"] is None
+    assert result["print_params"] is None
+    assert result["effective_print_params"] == {
+        "layer_height": 0.24,
+        "wall_thickness": 2,
+        "infill_density": 79,
+        "infill_pattern": "grid",
+        "nozzle_temperature": 205,
+        "bed_temperature": 65,
+        "print_speed": 40,
+        "material": "pla",
+        "fan_speed": 25,
+    }
+    assert "user_print_params" not in result
 
 
 def test_gcode_user_params_override_file_values_and_report_remaining_defaults(
@@ -166,7 +188,19 @@ def test_gcode_user_params_override_file_values_and_report_remaining_defaults(
         "print_speed",
         "fan_speed",
     ]
-    assert result["user_print_params"] == overrides
+    assert result["print_params"] == overrides
+    assert result["effective_print_params"] == {
+        "layer_height": 0.28,
+        "wall_thickness": 2,
+        "infill_density": 79,
+        "infill_pattern": "grid",
+        "nozzle_temperature": 215,
+        "bed_temperature": 65,
+        "print_speed": 40,
+        "material": "pla",
+        "fan_speed": 25,
+    }
+    assert "user_print_params" not in result
 
 
 def test_stl_with_print_params_reports_user_source(tmp_path, monkeypatch):
@@ -187,7 +221,9 @@ def test_stl_with_print_params_reports_user_source(tmp_path, monkeypatch):
 
     assert result["parameter_source"] == "user"
     assert result["defaulted_parameters"] == []
-    assert result["user_print_params"] == params
+    assert result["print_params"] == params
+    assert result["effective_print_params"] == params
+    assert "user_print_params" not in result
 
 
 def test_gcode_petg_is_rejected_before_core_model_inference(tmp_path, monkeypatch):
@@ -257,9 +293,40 @@ def test_predict_route_passes_none_and_persists_parameter_provenance(monkeypatch
     }
     assert response.parameter_source == "gcode+defaults"
     assert response.defaulted_parameters == ["wall_thickness", "material"]
+    assert response.effective_print_params["layer_height"] == 0.2
+    assert response.effective_print_params["material"] == "abs"
     assert stored["result"] == response.dict()
     assert stored["result"]["parameter_source"] == "gcode+defaults"
     assert stored["result"]["defaulted_parameters"] == [
         "wall_thickness",
         "material",
     ]
+    assert stored["result"]["effective_print_params"] == (
+        response.effective_print_params
+    )
+
+
+def test_gcode_auto_mode_does_not_construct_mechanical_router(monkeypatch):
+    core = api_result("gcode+defaults", ["wall_thickness"])
+    monkeypatch.setattr(
+        prediction_service,
+        "resolve_storage_path",
+        lambda _file_path: Path("/tmp/model.gcode"),
+    )
+    monkeypatch.setattr(
+        prediction_service,
+        "run_prediction",
+        lambda file_path, job_id, print_params: core,
+    )
+
+    def fail_if_constructed():
+        raise AssertionError("mechanical router must not run for G-code auto mode")
+
+    monkeypatch.setattr(prediction_service, "ModelRouter", fail_if_constructed)
+
+    result = prediction_service.execute_prediction(
+        "storage/uploads/model.gcode",
+        print_params=None,
+    )
+
+    assert result == {**core, "mechanical": None}
