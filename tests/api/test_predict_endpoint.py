@@ -10,6 +10,21 @@ def test_print_params_material_includes_petg():
     assert "petg" in field.type_.__args__
 
 
+def test_print_params_allows_wall_thickness_12():
+    params = PrintParams(
+        layer_height=0.2,
+        wall_thickness=12,
+        infill_density=20,
+        infill_pattern="grid",
+        nozzle_temperature=210,
+        bed_temperature=60,
+        print_speed=50,
+        material="pla",
+        fan_speed=100,
+    )
+    assert params.wall_thickness == 12
+
+
 def test_predict_response_has_optional_mechanical():
     assert "mechanical" in PredictResponse.__fields__
     assert PredictResponse.__fields__["mechanical"].outer_type_ is MechanicalReport or (
@@ -69,7 +84,11 @@ def test_attach_mechanical_merges_risk_and_keeps_failure_types():
     assert out["risk_score"] == 55
     assert out["status"] == "Medium Risk"
     assert out["failure_types"] == ["Warping"]
-    assert out["failure_reasons"][0] == "Tensile strength below typical PLA range"
+    # No STL extents → specimen_likeness=low → confidence scaled + extrapolation note
+    assert out["mechanical"]["summary"]["confidence"] == 0.52
+    assert out["geometry_context"]["specimen_likeness"] == "low"
+    assert any("parameter-only extrapolation" in r for r in out["failure_reasons"])
+    assert "Tensile strength below typical PLA range" in out["failure_reasons"]
     assert "Existing reason" in out["failure_reasons"]
     assert "mechanical-router-v1" in out["model"]
     assert out["mechanical"]["summary"]["risk_level"] == "medium"

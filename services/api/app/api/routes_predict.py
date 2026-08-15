@@ -1,7 +1,8 @@
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from ..models.user import User
 from ..schemas.predict import PredictRequest, PredictResponse
 from ..services.job_store import job_store
 from ..services.prediction_service import (
@@ -9,12 +10,16 @@ from ..services.prediction_service import (
     create_job_id,
     execute_prediction,
 )
+from .deps import get_current_user
 
 router = APIRouter()
 
 
 @router.post("/", response_model=PredictResponse)
-def predict(request: PredictRequest):
+def predict(
+    request: PredictRequest,
+    current_user: User = Depends(get_current_user),
+):
     job_id = create_job_id()
     file_name = request.file_name or Path(request.file_path).name
     print_params = request.print_params.to_feature_dict()
@@ -60,4 +65,5 @@ def predict(request: PredictRequest):
         features=result["features"],
         model=result["model"],
         mechanical=result.get("mechanical"),
+        geometry_context=result.get("geometry_context"),
     )

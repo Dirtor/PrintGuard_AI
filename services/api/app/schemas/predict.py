@@ -29,10 +29,21 @@ class MechanicalSummary(BaseModel):
     risk_points: List[str]
 
 
+class GeometryContext(BaseModel):
+    specimen_likeness: Literal["high", "medium", "low"]
+    extents_mm: Optional[List[float]] = None
+    aspect_ratio: Optional[float] = None
+    bbox_mm: Optional[List[float]] = None
+    triangle_count: Optional[int] = None
+    volume_mm3: Optional[float] = None
+    volume_reliable: Optional[bool] = None
+
+
 class MechanicalReport(BaseModel):
     material: str
     summary: MechanicalSummary
     details: List[MechanicalDetail]
+    geometry_context: Optional[GeometryContext] = None
 
 
 class PredictResponse(BaseModel):
@@ -46,6 +57,7 @@ class PredictResponse(BaseModel):
     features: Dict[str, Any]
     model: str
     mechanical: Optional[MechanicalReport] = None
+    geometry_context: Optional[GeometryContext] = None
 
 
 class JobResponse(BaseModel):

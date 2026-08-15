@@ -12,7 +12,7 @@ services:
     image: printguard-ai-api:latest
     restart: unless-stopped
     environment:
-      - CORS_ORIGINS=${CORS_ORIGINS:-http://47.84.225.91}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://3dprintguard.site,http://www.3dprintguard.site,http://47.84.225.91}
       - SECRET_KEY=${SECRET_KEY:-CHANGE_ME_IN_PRODUCTION}
     volumes:
       - ./storage:/app/storage
@@ -38,7 +38,7 @@ services:
       context: .
       dockerfile: deploy/Dockerfile.web
       args:
-        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://47.84.225.91}
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://3dprintguard.site}
     image: printguard-ai-web:latest
     restart: unless-stopped
     depends_on:

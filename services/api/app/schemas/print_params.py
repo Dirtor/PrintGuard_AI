@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 class PrintParams(BaseModel):
     layer_height: float = Field(..., gt=0, le=1.0, description="Layer height in mm")
-    wall_thickness: int = Field(..., ge=1, le=10, description="Wall thickness in mm")
+    wall_thickness: int = Field(..., ge=1, le=12, description="Wall thickness in mm")
     infill_density: int = Field(..., ge=0, le=100, description="Infill density percentage")
     infill_pattern: Literal["grid", "honeycomb"] = Field(..., description="Infill pattern")
     nozzle_temperature: int = Field(..., ge=150, le=300, description="Nozzle temperature in °C")

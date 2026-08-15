@@ -9,6 +9,11 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from services.api.ml.router import ModelRouter
+from services.api.ml.specimen import (
+    EXTRAPOLATION_RISK_POINT,
+    adjust_confidence,
+    build_geometry_context,
+)
 from services.ml.paths import STORAGE_ROOT
 from services.worker.tasks.run_prediction import run_prediction
 
@@ -55,13 +60,26 @@ def attach_mechanical(result: dict, print_params: dict) -> dict:
     """Run ModelRouter and merge mechanical summary into legacy predict fields.
 
     Raises FileNotFoundError when no mechanical models are available.
+    Mechanical metric values stay print-params-only; STL only adjusts confidence.
     """
     material = str(print_params["material"]).lower()
     report = ModelRouter().predict(material, print_params)
-    summary = report["summary"]
-    risk_score = LEVEL_SCORE[summary["risk_level"]]
+    summary = dict(report["summary"])
+
+    extracted = result.get("extracted_features") or result.get("features") or {}
+    geometry_context = build_geometry_context(extracted)
+    likeness = geometry_context["specimen_likeness"]
+    summary["confidence"] = adjust_confidence(float(summary["confidence"]), likeness)
 
     risk_points = list(summary.get("risk_points") or [])
+    if likeness != "high" and EXTRAPOLATION_RISK_POINT not in risk_points:
+        risk_points.append(EXTRAPOLATION_RISK_POINT)
+        risk_points = risk_points[:3]
+    summary["risk_points"] = risk_points
+    report = {**report, "summary": summary, "geometry_context": geometry_context}
+
+    risk_score = LEVEL_SCORE[summary["risk_level"]]
+
     failure_reasons = list(
         dict.fromkeys(risk_points + list(result.get("failure_reasons") or []))
     )
@@ -92,6 +110,7 @@ def attach_mechanical(result: dict, print_params: dict) -> dict:
         "recommendations": recommendations,
         "model": model,
         "mechanical": report,
+        "geometry_context": geometry_context,
     }
 
 

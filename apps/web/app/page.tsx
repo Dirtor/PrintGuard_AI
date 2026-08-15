@@ -1,7 +1,13 @@
 'use client'
 
 import { Upload, AlertCircle, CheckCircle2, Clock } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import {
+  AuthPanel,
+  authHeaders,
+  clearStoredAuth,
+  loadStoredAuth,
+} from '../components/AuthPanel'
 import {
   RiskReportPanel,
   type MechanicalReport,
@@ -40,7 +46,17 @@ const DEFAULT_PRINT_PARAMS: PrintParams = {
   ...MATERIAL_PRESETS.pla,
 }
 
+function detailMessage(detail: unknown, fallback: string): string {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    return detail.map((item) => item?.msg || JSON.stringify(item)).join('; ')
+  }
+  return fallback
+}
+
 export default function Home() {
+  const [token, setToken] = useState<string | null>(null)
+  const [username, setUsername] = useState<string | null>(null)
   const [jobs, setJobs] = useState<any[]>([])
   const [reports, setReports] = useState<any[]>([])
   const [mechanical, setMechanical] = useState<MechanicalReport | null>(null)
@@ -48,6 +64,12 @@ export default function Home() {
   const [printParams, setPrintParams] = useState<PrintParams>(DEFAULT_PRINT_PARAMS)
   const [uploading, setUploading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    const stored = loadStoredAuth()
+    setToken(stored.token)
+    setUsername(stored.username)
+  }, [])
 
   const updatePrintParam = <K extends keyof PrintParams>(key: K, value: PrintParams[K]) => {
     setPrintParams((prev) => {
@@ -59,9 +81,20 @@ export default function Home() {
     })
   }
 
+  const handleLogout = () => {
+    clearStoredAuth()
+    setToken(null)
+    setUsername(null)
+  }
+
   const handleNewJob = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+
+    if (!token) {
+      setErrorMessage('Please log in before uploading.')
+      return
+    }
 
     if (!selectedFile) {
       setErrorMessage('Please select a file to upload.')
@@ -76,12 +109,18 @@ export default function Home() {
 
       const response = await fetch(`${API_BASE_URL}/upload/`, {
         method: 'POST',
+        headers: authHeaders(token),
         body: formData,
       })
 
+      if (response.status === 401) {
+        handleLogout()
+        throw new Error('Session expired. Please log in again.')
+      }
+
       if (!response.ok) {
         const error = await response.json()
-        throw new Error(error.detail || 'Upload failed')
+        throw new Error(detailMessage(error.detail, 'Upload failed'))
       }
 
       const data = await response.json()
@@ -90,7 +129,10 @@ export default function Home() {
 
       const predictResponse = await fetch(`${API_BASE_URL}/predict/`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders(token),
+        },
         body: JSON.stringify({
           file_path: savedPath,
           file_name: uploadedFilename,
@@ -98,9 +140,14 @@ export default function Home() {
         }),
       })
 
+      if (predictResponse.status === 401) {
+        handleLogout()
+        throw new Error('Session expired. Please log in again.')
+      }
+
       if (!predictResponse.ok) {
         const predictError = await predictResponse.json()
-        throw new Error(predictError.detail || 'Prediction failed')
+        throw new Error(detailMessage(predictError.detail, 'Prediction failed'))
       }
 
       const prediction = await predictResponse.json()
@@ -161,6 +208,18 @@ export default function Home() {
             Upload your STL or G-code file and configure print settings to get a personalized risk analysis.
           </p>
         </div>
+        <div className="mx-auto mt-8 max-w-md">
+          <AuthPanel
+            token={token}
+            username={username}
+            onAuth={(nextToken, nextUsername) => {
+              setToken(nextToken)
+              setUsername(nextUsername)
+              setErrorMessage(null)
+            }}
+            onLogout={handleLogout}
+          />
+        </div>
       </div>
 
       <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -171,6 +230,12 @@ export default function Home() {
             </div>
             <h2 className="text-2xl font-bold text-gray-900">New Print Job</h2>
           </div>
+
+          {!token && (
+            <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              Log in or register above to upload files and run analysis.
+            </div>
+          )}
 
           <form onSubmit={handleNewJob} className="space-y-6">
             <div>
@@ -183,6 +248,7 @@ export default function Home() {
                 accept=".stl,.gcode,.gco,.nc"
                 onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
                 className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200"
+                disabled={!token}
               />
               {selectedFile && (
                 <p className="mt-2 text-sm text-gray-600">Selected file: {selectedFile.name}</p>
@@ -207,6 +273,7 @@ export default function Home() {
                     value={printParams.material}
                     onChange={(e) => updatePrintParam('material', e.target.value as Material)}
                     className={inputClass}
+                    disabled={!token}
                   >
                     <option value="pla">PLA</option>
                     <option value="abs">ABS</option>
@@ -227,6 +294,7 @@ export default function Home() {
                     value={printParams.layer_height}
                     onChange={(e) => updatePrintParam('layer_height', parseFloat(e.target.value))}
                     className={inputClass}
+                    disabled={!token}
                   />
                 </div>
 
@@ -238,10 +306,11 @@ export default function Home() {
                     id="wall_thickness"
                     type="number"
                     min="1"
-                    max="10"
+                    max="12"
                     value={printParams.wall_thickness}
                     onChange={(e) => updatePrintParam('wall_thickness', parseInt(e.target.value, 10))}
                     className={inputClass}
+                    disabled={!token}
                   />
                 </div>
 
@@ -257,6 +326,7 @@ export default function Home() {
                     value={printParams.infill_density}
                     onChange={(e) => updatePrintParam('infill_density', parseInt(e.target.value, 10))}
                     className={inputClass}
+                    disabled={!token}
                   />
                 </div>
 
@@ -269,6 +339,7 @@ export default function Home() {
                     value={printParams.infill_pattern}
                     onChange={(e) => updatePrintParam('infill_pattern', e.target.value as InfillPattern)}
                     className={inputClass}
+                    disabled={!token}
                   >
                     <option value="grid">Grid</option>
                     <option value="honeycomb">Honeycomb</option>
@@ -287,6 +358,7 @@ export default function Home() {
                     value={printParams.print_speed}
                     onChange={(e) => updatePrintParam('print_speed', parseInt(e.target.value, 10))}
                     className={inputClass}
+                    disabled={!token}
                   />
                 </div>
 
@@ -302,6 +374,7 @@ export default function Home() {
                     value={printParams.nozzle_temperature}
                     onChange={(e) => updatePrintParam('nozzle_temperature', parseInt(e.target.value, 10))}
                     className={inputClass}
+                    disabled={!token}
                   />
                 </div>
 
@@ -317,6 +390,7 @@ export default function Home() {
                     value={printParams.bed_temperature}
                     onChange={(e) => updatePrintParam('bed_temperature', parseInt(e.target.value, 10))}
                     className={inputClass}
+                    disabled={!token}
                   />
                 </div>
 
@@ -332,6 +406,7 @@ export default function Home() {
                     value={printParams.fan_speed}
                     onChange={(e) => updatePrintParam('fan_speed', parseInt(e.target.value, 10))}
                     className={inputClass}
+                    disabled={!token}
                   />
                 </div>
               </div>
@@ -345,7 +420,7 @@ export default function Home() {
 
             <button
               type="submit"
-              disabled={!selectedFile || uploading}
+              disabled={!token || !selectedFile || uploading}
               className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white py-3 px-6 rounded-lg font-semibold hover:from-blue-700 hover:to-cyan-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {uploading ? 'Analyzing...' : 'Submit Print Job'}
