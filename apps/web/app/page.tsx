@@ -1,7 +1,7 @@
 'use client'
 
 import { Upload, AlertCircle, CheckCircle2, Clock } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AuthPanel,
   authHeaders,
@@ -11,18 +11,33 @@ import {
 import {
   RiskReportPanel,
   type MechanicalReport,
+  type PrintabilityReport,
 } from '../components/RiskReportPanel'
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
+import { API_BASE_URL } from '../lib/apiBase'
 
 type Material = 'pla' | 'abs' | 'petg'
-type InfillPattern = 'grid' | 'honeycomb'
+
+interface PrinterSummary {
+  id: string
+  brand?: string | null
+  manufacturer?: string | null
+  model?: string | null
+  series?: string | null
+  display_name: string
+  build_volume_x?: number | null
+  build_volume_y?: number | null
+  build_volume_z?: number | null
+  supported_materials: string[]
+  enclosure?: boolean | null
+  recommended_print_speed?: number | null
+  verified?: boolean
+}
 
 interface PrintParams {
   layer_height: number
   wall_thickness: number
   infill_density: number
-  infill_pattern: InfillPattern
+  infill_pattern: string
   nozzle_temperature: number
   bed_temperature: number
   print_speed: number
@@ -30,21 +45,7 @@ interface PrintParams {
   fan_speed: number
 }
 
-const MATERIAL_PRESETS: Record<Material, Pick<PrintParams, 'nozzle_temperature' | 'bed_temperature' | 'fan_speed'>> = {
-  pla: { nozzle_temperature: 210, bed_temperature: 60, fan_speed: 100 },
-  abs: { nozzle_temperature: 240, bed_temperature: 90, fan_speed: 0 },
-  petg: { nozzle_temperature: 235, bed_temperature: 80, fan_speed: 50 },
-}
-
-const DEFAULT_PRINT_PARAMS: PrintParams = {
-  layer_height: 0.2,
-  wall_thickness: 2,
-  infill_density: 20,
-  infill_pattern: 'grid',
-  print_speed: 50,
-  material: 'pla',
-  ...MATERIAL_PRESETS.pla,
-}
+const ANALYSIS_MATERIALS: Material[] = ['pla', 'abs', 'petg']
 
 function detailMessage(detail: unknown, fallback: string): string {
   if (typeof detail === 'string') return detail
@@ -54,48 +55,147 @@ function detailMessage(detail: unknown, fallback: string): string {
   return fallback
 }
 
+function pickDefaultMaterial(printer: PrinterSummary | undefined): Material {
+  const supported = (printer?.supported_materials || []).map((m) => m.toLowerCase())
+  for (const m of ANALYSIS_MATERIALS) {
+    if (supported.includes(m)) return m
+  }
+  return 'pla'
+}
+
 export default function Home() {
   const [token, setToken] = useState<string | null>(null)
   const [username, setUsername] = useState<string | null>(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [printers, setPrinters] = useState<PrinterSummary[]>([])
+  const [printersLoading, setPrintersLoading] = useState(false)
+  const [printerId, setPrinterId] = useState('')
+  const [material, setMaterial] = useState<Material>('pla')
   const [jobs, setJobs] = useState<any[]>([])
   const [reports, setReports] = useState<any[]>([])
   const [mechanical, setMechanical] = useState<MechanicalReport | null>(null)
+  const [printability, setPrintability] = useState<PrintabilityReport | null>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [printParams, setPrintParams] = useState<PrintParams>(DEFAULT_PRINT_PARAMS)
   const [uploading, setUploading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [resolveWarnings, setResolveWarnings] = useState<string[]>([])
 
   useEffect(() => {
     const stored = loadStoredAuth()
     setToken(stored.token)
     setUsername(stored.username)
+    setAuthReady(true)
   }, [])
 
-  const updatePrintParam = <K extends keyof PrintParams>(key: K, value: PrintParams[K]) => {
-    setPrintParams((prev) => {
-      const next = { ...prev, [key]: value }
-      if (key === 'material') {
-        Object.assign(next, MATERIAL_PRESETS[value as Material])
-      }
-      return next
-    })
-  }
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    setPrintersLoading(true)
+    fetch(`${API_BASE_URL}/printers/`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Failed to load printer list')
+        return res.json()
+      })
+      .then((data: PrinterSummary[]) => {
+        if (cancelled) return
+        setPrinters(data)
+        const first = data[0]
+        if (first) {
+          setPrinterId(first.id)
+          setMaterial(pickDefaultMaterial(first))
+        }
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setErrorMessage(err.message || 'Failed to load printers')
+      })
+      .finally(() => {
+        if (!cancelled) setPrintersLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token])
+
+  const selectedPrinter = useMemo(
+    () => printers.find((p) => p.id === printerId),
+    [printers, printerId]
+  )
+
+  const materialOptions = useMemo(() => {
+    const recommended = new Set(
+      (selectedPrinter?.supported_materials || []).map((m) => m.toLowerCase())
+    )
+    return ANALYSIS_MATERIALS.map((m) => ({
+      value: m,
+      recommended: recommended.has(m),
+    }))
+  }, [selectedPrinter])
 
   const handleLogout = () => {
     clearStoredAuth()
     setToken(null)
     setUsername(null)
+    setJobs([])
+    setReports([])
+    setMechanical(null)
+    setPrintability(null)
+    setSelectedFile(null)
+    setErrorMessage(null)
+    setResolveWarnings([])
+    setPrinterId('')
+  }
+
+  if (!authReady) {
+    return (
+      <main className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center">
+        <p className="text-sm text-gray-500">Loading…</p>
+      </main>
+    )
+  }
+
+  if (!token) {
+    return (
+      <main className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-md">
+          <div className="mb-10 text-center">
+            <h1 className="text-5xl sm:text-6xl font-bold text-gray-900 mb-2">
+              PrintGuard <span className="text-blue-600">AI</span>
+            </h1>
+            <p className="text-xl text-gray-600 mb-3">
+              File-first 3D Printing Risk Prediction
+            </p>
+            <p className="text-base text-gray-500">
+              Sign in to upload files and run print risk analysis.
+            </p>
+          </div>
+          <AuthPanel
+            token={token}
+            username={username}
+            onAuth={(nextToken, nextUsername) => {
+              setToken(nextToken)
+              setUsername(nextUsername)
+              setErrorMessage(null)
+            }}
+            onLogout={handleLogout}
+          />
+        </div>
+      </main>
+    )
   }
 
   const handleNewJob = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    setResolveWarnings([])
 
     if (!token) {
       setErrorMessage('Please log in before uploading.')
       return
     }
-
+    if (!printerId) {
+      setErrorMessage('Please select a printer model.')
+      return
+    }
     if (!selectedFile) {
       setErrorMessage('Please select a file to upload.')
       return
@@ -104,6 +204,29 @@ export default function Home() {
     setUploading(true)
 
     try {
+      const resolveResponse = await fetch(`${API_BASE_URL}/printers/resolve`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders(token),
+        },
+        body: JSON.stringify({ printer_id: printerId, material }),
+      })
+
+      if (resolveResponse.status === 401) {
+        handleLogout()
+        throw new Error('Session expired. Please log in again.')
+      }
+      if (!resolveResponse.ok) {
+        const error = await resolveResponse.json().catch(() => ({}))
+        throw new Error(detailMessage(error.detail, 'Failed to resolve printer settings'))
+      }
+
+      const resolved = await resolveResponse.json()
+      const printParams = resolved.print_params as PrintParams
+      const warnings: string[] = resolved.warnings || []
+      setResolveWarnings(warnings)
+
       const formData = new FormData()
       formData.append('file', selectedFile)
 
@@ -117,7 +240,6 @@ export default function Home() {
         handleLogout()
         throw new Error('Session expired. Please log in again.')
       }
-
       if (!response.ok) {
         const error = await response.json()
         throw new Error(detailMessage(error.detail, 'Upload failed'))
@@ -137,6 +259,17 @@ export default function Home() {
           file_path: savedPath,
           file_name: uploadedFilename,
           print_params: printParams,
+          printer_context: selectedPrinter
+            ? {
+                printer_id: selectedPrinter.id,
+                display_name: selectedPrinter.display_name,
+                build_volume_x: selectedPrinter.build_volume_x,
+                build_volume_y: selectedPrinter.build_volume_y,
+                build_volume_z: selectedPrinter.build_volume_z,
+                supported_materials: selectedPrinter.supported_materials,
+                enclosure: selectedPrinter.enclosure ?? null,
+              }
+            : undefined,
         }),
       })
 
@@ -144,7 +277,6 @@ export default function Home() {
         handleLogout()
         throw new Error('Session expired. Please log in again.')
       }
-
       if (!predictResponse.ok) {
         const predictError = await predictResponse.json()
         throw new Error(detailMessage(predictError.detail, 'Prediction failed'))
@@ -162,19 +294,23 @@ export default function Home() {
       setJobs([newJob, ...jobs])
       setSelectedFile(null)
       setMechanical(prediction.mechanical ?? null)
+      setPrintability(prediction.printability ?? null)
 
       const report = {
         id: `RPT-${Date.now()}`,
         jobId: prediction.job_id,
         filename: uploadedFilename,
+        printerName: selectedPrinter?.display_name || printerId,
         riskScore: prediction.risk_score,
         status: prediction.status,
         failureTypes: prediction.failure_types,
         failureCategories: prediction.failure_categories || [],
         failureReasons: prediction.failure_reasons,
         recommendations: prediction.recommendations,
+        printability: prediction.printability ?? null,
         mechanical: prediction.mechanical ?? null,
         printParams: { ...printParams },
+        warnings,
         timestamp: new Date().toLocaleString(),
       }
       setReports((prev) => [report, ...prev])
@@ -188,15 +324,38 @@ export default function Home() {
   const latestReport = reports[0] ?? null
   const panelReport: MechanicalReport | null =
     mechanical ?? latestReport?.mechanical ?? null
+  const panelPrintability: PrintabilityReport | null =
+    printability ?? latestReport?.printability ?? null
   const showLegacyFallback =
-    Boolean(latestReport) && !panelReport && !uploading
+    Boolean(latestReport) && !panelReport && !panelPrintability && !uploading
 
   const inputClass =
     'w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition text-sm'
 
+  const buildVolume =
+    selectedPrinter?.build_volume_x &&
+    selectedPrinter?.build_volume_y &&
+    selectedPrinter?.build_volume_z
+      ? `${selectedPrinter.build_volume_x} × ${selectedPrinter.build_volume_y} × ${selectedPrinter.build_volume_z} mm`
+      : null
+
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto mb-12">
+        <div className="mb-6 flex justify-end">
+          <div className="w-full max-w-md">
+            <AuthPanel
+              token={token}
+              username={username}
+              onAuth={(nextToken, nextUsername) => {
+                setToken(nextToken)
+                setUsername(nextUsername)
+                setErrorMessage(null)
+              }}
+              onLogout={handleLogout}
+            />
+          </div>
+        </div>
         <div className="text-center">
           <h1 className="text-5xl sm:text-6xl font-bold text-gray-900 mb-2">
             PrintGuard <span className="text-blue-600">AI</span>
@@ -205,20 +364,8 @@ export default function Home() {
             File-first 3D Printing Risk Prediction
           </p>
           <p className="text-lg text-gray-500 max-w-2xl mx-auto">
-            Upload your STL or G-code file and configure print settings to get a personalized risk analysis.
+            Choose your printer, pick a material, upload an STL or G-code — we fill print settings from the machine archive.
           </p>
-        </div>
-        <div className="mx-auto mt-8 max-w-md">
-          <AuthPanel
-            token={token}
-            username={username}
-            onAuth={(nextToken, nextUsername) => {
-              setToken(nextToken)
-              setUsername(nextUsername)
-              setErrorMessage(null)
-            }}
-            onLogout={handleLogout}
-          />
         </div>
       </div>
 
@@ -231,16 +378,80 @@ export default function Home() {
             <h2 className="text-2xl font-bold text-gray-900">New Print Job</h2>
           </div>
 
-          {!token && (
-            <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Log in or register above to upload files and run analysis.
-            </div>
-          )}
-
           <form onSubmit={handleNewJob} className="space-y-6">
             <div>
+              <label htmlFor="printer" className="block text-sm font-medium text-gray-700 mb-2">
+                Printer model
+              </label>
+              <select
+                id="printer"
+                value={printerId}
+                onChange={(e) => {
+                  const nextId = e.target.value
+                  setPrinterId(nextId)
+                  const nextPrinter = printers.find((p) => p.id === nextId)
+                  setMaterial(pickDefaultMaterial(nextPrinter))
+                  setResolveWarnings([])
+                }}
+                className={inputClass}
+                disabled={printersLoading || printers.length === 0}
+                required
+              >
+                {printersLoading && <option value="">Loading printers…</option>}
+                {!printersLoading && printers.length === 0 && (
+                  <option value="">No printers available</option>
+                )}
+                {printers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.display_name}
+                    {p.verified ? ' ✓' : ''}
+                  </option>
+                ))}
+              </select>
+              {selectedPrinter && (
+                <p className="mt-2 text-sm text-gray-500">
+                  {buildVolume ? `Build volume ${buildVolume}` : null}
+                  {buildVolume && selectedPrinter.enclosure != null ? ' · ' : null}
+                  {selectedPrinter.enclosure != null
+                    ? selectedPrinter.enclosure
+                      ? 'Enclosed'
+                      : 'Open frame'
+                    : null}
+                  {selectedPrinter.recommended_print_speed
+                    ? ` · ~${selectedPrinter.recommended_print_speed} mm/s`
+                    : null}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="material" className="block text-sm font-medium text-gray-700 mb-2">
+                Material
+              </label>
+              <select
+                id="material"
+                value={material}
+                onChange={(e) => {
+                  setMaterial(e.target.value as Material)
+                  setResolveWarnings([])
+                }}
+                className={inputClass}
+              >
+                {materialOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.value.toUpperCase()}
+                    {opt.recommended ? '' : ' (not recommended for this printer)'}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-2 text-sm text-gray-500">
+                Temperatures, speed, and fan are auto-filled from the printer profile.
+              </p>
+            </div>
+
+            <div>
               <label htmlFor="file-upload" className="block text-sm font-medium text-gray-700 mb-2">
-                Select a File
+                Upload file
               </label>
               <input
                 id="file-upload"
@@ -248,169 +459,19 @@ export default function Home() {
                 accept=".stl,.gcode,.gco,.nc"
                 onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
                 className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200"
-                disabled={!token}
               />
               {selectedFile && (
-                <p className="mt-2 text-sm text-gray-600">Selected file: {selectedFile.name}</p>
+                <p className="mt-2 text-sm text-gray-600">Selected: {selectedFile.name}</p>
               )}
             </div>
 
-            <div className="rounded-xl border-2 border-gray-200 p-5 space-y-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">Print Settings</h3>
-                <p className="text-sm text-gray-500 mt-1">
-                  Configure the slicer parameters used for this prediction.
-                </p>
+            {resolveWarnings.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
+                {resolveWarnings.map((w) => (
+                  <p key={w}>{w}</p>
+                ))}
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="material" className="block text-sm font-medium text-gray-700 mb-1">
-                    Material
-                  </label>
-                  <select
-                    id="material"
-                    value={printParams.material}
-                    onChange={(e) => updatePrintParam('material', e.target.value as Material)}
-                    className={inputClass}
-                    disabled={!token}
-                  >
-                    <option value="pla">PLA</option>
-                    <option value="abs">ABS</option>
-                    <option value="petg">PETG</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="layer_height" className="block text-sm font-medium text-gray-700 mb-1">
-                    Layer Height (mm)
-                  </label>
-                  <input
-                    id="layer_height"
-                    type="number"
-                    step="0.05"
-                    min="0.05"
-                    max="1"
-                    value={printParams.layer_height}
-                    onChange={(e) => updatePrintParam('layer_height', parseFloat(e.target.value))}
-                    className={inputClass}
-                    disabled={!token}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="wall_thickness" className="block text-sm font-medium text-gray-700 mb-1">
-                    Wall Thickness (mm)
-                  </label>
-                  <input
-                    id="wall_thickness"
-                    type="number"
-                    min="1"
-                    max="12"
-                    value={printParams.wall_thickness}
-                    onChange={(e) => updatePrintParam('wall_thickness', parseInt(e.target.value, 10))}
-                    className={inputClass}
-                    disabled={!token}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="infill_density" className="block text-sm font-medium text-gray-700 mb-1">
-                    Infill Density (%)
-                  </label>
-                  <input
-                    id="infill_density"
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={printParams.infill_density}
-                    onChange={(e) => updatePrintParam('infill_density', parseInt(e.target.value, 10))}
-                    className={inputClass}
-                    disabled={!token}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="infill_pattern" className="block text-sm font-medium text-gray-700 mb-1">
-                    Infill Pattern
-                  </label>
-                  <select
-                    id="infill_pattern"
-                    value={printParams.infill_pattern}
-                    onChange={(e) => updatePrintParam('infill_pattern', e.target.value as InfillPattern)}
-                    className={inputClass}
-                    disabled={!token}
-                  >
-                    <option value="grid">Grid</option>
-                    <option value="honeycomb">Honeycomb</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="print_speed" className="block text-sm font-medium text-gray-700 mb-1">
-                    Print Speed (mm/s)
-                  </label>
-                  <input
-                    id="print_speed"
-                    type="number"
-                    min="1"
-                    max="200"
-                    value={printParams.print_speed}
-                    onChange={(e) => updatePrintParam('print_speed', parseInt(e.target.value, 10))}
-                    className={inputClass}
-                    disabled={!token}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="nozzle_temperature" className="block text-sm font-medium text-gray-700 mb-1">
-                    Nozzle Temperature (°C)
-                  </label>
-                  <input
-                    id="nozzle_temperature"
-                    type="number"
-                    min="150"
-                    max="300"
-                    value={printParams.nozzle_temperature}
-                    onChange={(e) => updatePrintParam('nozzle_temperature', parseInt(e.target.value, 10))}
-                    className={inputClass}
-                    disabled={!token}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="bed_temperature" className="block text-sm font-medium text-gray-700 mb-1">
-                    Bed Temperature (°C)
-                  </label>
-                  <input
-                    id="bed_temperature"
-                    type="number"
-                    min="0"
-                    max="150"
-                    value={printParams.bed_temperature}
-                    onChange={(e) => updatePrintParam('bed_temperature', parseInt(e.target.value, 10))}
-                    className={inputClass}
-                    disabled={!token}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="fan_speed" className="block text-sm font-medium text-gray-700 mb-1">
-                    Fan Speed (%)
-                  </label>
-                  <input
-                    id="fan_speed"
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={printParams.fan_speed}
-                    onChange={(e) => updatePrintParam('fan_speed', parseInt(e.target.value, 10))}
-                    className={inputClass}
-                    disabled={!token}
-                  />
-                </div>
-              </div>
-            </div>
+            )}
 
             {errorMessage && (
               <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -420,10 +481,10 @@ export default function Home() {
 
             <button
               type="submit"
-              disabled={!token || !selectedFile || uploading}
+              disabled={!printerId || !selectedFile || uploading || printersLoading}
               className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white py-3 px-6 rounded-lg font-semibold hover:from-blue-700 hover:to-cyan-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {uploading ? 'Analyzing...' : 'Submit Print Job'}
+              {uploading ? 'Analyzing...' : 'Analyze print'}
             </button>
           </form>
 
@@ -470,12 +531,17 @@ export default function Home() {
                   <div className="p-4 bg-gray-50 rounded-lg">
                     <p className="text-sm text-gray-600">File</p>
                     <p className="font-semibold text-gray-900">{latestReport.filename}</p>
+                    {latestReport.printerName && (
+                      <p className="text-sm text-gray-600 mt-1">
+                        Printer: {latestReport.printerName}
+                      </p>
+                    )}
                     <p className="text-xs text-gray-500 mt-1">{latestReport.timestamp}</p>
                   </div>
 
                   {latestReport.printParams && (
                     <div className="p-4 bg-blue-50 rounded-lg">
-                      <p className="font-semibold text-gray-900 mb-2">Print Settings Used</p>
+                      <p className="font-semibold text-gray-900 mb-2">Auto-filled settings</p>
                       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-gray-700">
                         <span>Material: {String(latestReport.printParams.material).toUpperCase()}</span>
                         <span>Layer: {latestReport.printParams.layer_height} mm</span>
@@ -486,6 +552,14 @@ export default function Home() {
                       </div>
                     </div>
                   )}
+
+                  {latestReport.warnings?.length > 0 && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
+                      {latestReport.warnings.map((w: string) => (
+                        <p key={w}>{w}</p>
+                      ))}
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -493,7 +567,11 @@ export default function Home() {
 
           <RiskReportPanel
             loading={uploading}
+            printability={panelPrintability}
             report={panelReport}
+            failureTypes={latestReport?.failureTypes || []}
+            failureCategories={latestReport?.failureCategories || []}
+            failureReasons={latestReport?.failureReasons || []}
             legacyReasons={
               showLegacyFallback ? latestReport?.failureReasons : undefined
             }

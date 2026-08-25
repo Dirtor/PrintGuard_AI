@@ -7,10 +7,21 @@ from pydantic import BaseModel, Field
 from .print_params import PrintParams
 
 
+class PrinterContext(BaseModel):
+    printer_id: Optional[str] = None
+    display_name: Optional[str] = None
+    build_volume_x: Optional[float] = None
+    build_volume_y: Optional[float] = None
+    build_volume_z: Optional[float] = None
+    supported_materials: List[str] = Field(default_factory=list)
+    enclosure: Optional[bool] = None
+
+
 class PredictRequest(BaseModel):
     file_path: str = Field(..., description="Relative or absolute path returned by /upload/")
     file_name: Optional[str] = None
     print_params: PrintParams = Field(..., description="User-selected slicer and print settings")
+    printer_context: Optional[PrinterContext] = None
 
 
 class MechanicalDetail(BaseModel):
@@ -46,6 +57,28 @@ class MechanicalReport(BaseModel):
     geometry_context: Optional[GeometryContext] = None
 
 
+class PrintabilityItem(BaseModel):
+    code: str
+    label: str
+
+
+class PrintabilitySuccess(BaseModel):
+    likelihood: Literal["high", "medium", "low"]
+    likelihood_label: str
+    estimate_low: int
+    estimate_high: int
+    confidence: Literal["high", "medium", "low"]
+    confidence_label: str
+
+
+class PrintabilityReport(BaseModel):
+    verdict: Literal["print_directly", "modify_then_print", "not_recommended"]
+    verdict_label: str
+    success: PrintabilitySuccess
+    failure_reasons: List[PrintabilityItem] = Field(default_factory=list)
+    actions: List[PrintabilityItem] = Field(default_factory=list)
+
+
 class PredictResponse(BaseModel):
     job_id: str
     status: str
@@ -58,6 +91,7 @@ class PredictResponse(BaseModel):
     model: str
     mechanical: Optional[MechanicalReport] = None
     geometry_context: Optional[GeometryContext] = None
+    printability: Optional[PrintabilityReport] = None
 
 
 class JobResponse(BaseModel):

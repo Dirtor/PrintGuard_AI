@@ -7,6 +7,7 @@ from ..schemas.predict import PredictRequest, PredictResponse
 from ..services.job_store import job_store
 from ..services.prediction_service import (
     attach_mechanical,
+    attach_printability,
     create_job_id,
     execute_prediction,
 )
@@ -45,6 +46,10 @@ def predict(
 
     try:
         result = attach_mechanical(result, print_params)
+        printer_context = (
+            request.printer_context.dict() if request.printer_context else None
+        )
+        result = attach_printability(result, print_params, printer_context)
     except FileNotFoundError as exc:
         job_store.fail(job_id, str(exc))
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -66,4 +71,5 @@ def predict(
         model=result["model"],
         mechanical=result.get("mechanical"),
         geometry_context=result.get("geometry_context"),
+        printability=result.get("printability"),
     )

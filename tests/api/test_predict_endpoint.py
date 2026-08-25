@@ -1,8 +1,11 @@
 from unittest.mock import patch
 
 from services.api.app.schemas.print_params import PrintParams
-from services.api.app.schemas.predict import MechanicalReport, PredictResponse
-from services.api.app.services.prediction_service import attach_mechanical
+from services.api.app.schemas.predict import MechanicalReport, PredictRequest, PredictResponse
+from services.api.app.services.prediction_service import (
+    attach_mechanical,
+    attach_printability,
+)
 
 
 def test_print_params_material_includes_petg():
@@ -30,6 +33,11 @@ def test_predict_response_has_optional_mechanical():
     assert PredictResponse.__fields__["mechanical"].outer_type_ is MechanicalReport or (
         PredictResponse.__fields__["mechanical"].allow_none is True
     )
+
+
+def test_predict_response_has_printability():
+    assert "printability" in PredictResponse.__fields__
+    assert "printer_context" in PredictRequest.__fields__
 
 
 def test_attach_mechanical_merges_risk_and_keeps_failure_types():
@@ -120,3 +128,36 @@ def test_attach_mechanical_propagates_missing_models():
             assert False, "expected FileNotFoundError"
         except FileNotFoundError as exc:
             assert "mechanical models" in str(exc)
+
+
+def test_attach_printability_answers_four_questions():
+    out = attach_printability(
+        {
+            "extracted_features": {
+                "bbox_mm": [0, 0, 0, 20, 20, 20],
+                "extents_mm": [20, 20, 20],
+                "bed_contact_mm2": 400.0,
+                "overhang_ratio": 0.0,
+                "min_extent_mm": 20.0,
+                "volume_reliable": True,
+                "triangle_count": 12,
+            },
+            "recommendations": ["Existing rec"],
+            "failure_reasons": ["Existing reason"],
+        },
+        {"material": "pla"},
+        {
+            "build_volume_x": 256,
+            "build_volume_y": 256,
+            "build_volume_z": 256,
+            "supported_materials": ["pla"],
+            "enclosure": False,
+        },
+    )
+    report = out["printability"]
+    assert report["verdict_label"] == "建议直接打印"
+    assert report["success"]["likelihood_label"] == "文件级成功可能性较高"
+    assert report["success"]["estimate_low"] == 80
+    assert report["success"]["estimate_high"] == 90
+    assert report["failure_reasons"] == []
+    assert out["recommendations"] == ["Existing rec"]
