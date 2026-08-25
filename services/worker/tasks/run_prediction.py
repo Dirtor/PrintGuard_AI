@@ -17,15 +17,16 @@ def analyze_stl(file_path: str) -> dict:
     return extract_geometry_features(file_path)
 
 
-def extract_gcode(file_path: str) -> dict:
-    """Extract slicer parameters from a G-code file."""
-    return extract_gcode_features(file_path)
+def extract_gcode(file_path: str, slice_settings: dict | None = None) -> dict:
+    """Extract slicer parameters from a G-code file, or trust our slice config."""
+    return extract_gcode_features(file_path, slice_settings=slice_settings)
 
 
 def run_prediction(
     file_path: str,
     job_id: str | None = None,
     print_params: dict | None = None,
+    slice_settings: dict | None = None,
 ) -> dict:
     """End-to-end prediction pipeline: extract features, predict, explain."""
     path = Path(file_path)
@@ -39,7 +40,7 @@ def run_prediction(
     if suffix == ".stl":
         raw_features = analyze_stl(str(path))
     elif suffix in GCODE_EXTENSIONS:
-        raw_features = extract_gcode(str(path))
+        raw_features = extract_gcode(str(path), slice_settings=slice_settings)
     else:
         raise ValueError(f"Unsupported file type for prediction: {suffix}")
 

@@ -171,24 +171,37 @@ def analyze_printability(
     }
 
 
+VERDICT_TOP_LEVEL = {
+    "print_directly": ("Low Risk", 25),
+    "modify_then_print": ("Medium Risk", 55),
+    "not_recommended": ("High Risk", 85),
+}
+
+
 def attach_printability(
     result: dict,
     print_params: dict,
     printer_context: dict | None = None,
 ) -> dict:
+    """Printability owns top-level status / failures; mechanical stays nested."""
     geometry = result.get("extracted_features") or result.get("features") or {}
     report = analyze_printability(
         geometry,
         material=str(print_params.get("material") or ""),
         printer=printer_context,
     )
-    recommendations = [item["label"] for item in report["actions"]]
-    if not recommendations:
-        recommendations = list(result.get("recommendations") or [])
+    reason_labels = [item["label"] for item in report["failure_reasons"]]
+    action_labels = [item["label"] for item in report["actions"]]
+    status, risk_score = VERDICT_TOP_LEVEL[report["verdict"]]
     return {
         **result,
         "printability": report,
-        "recommendations": recommendations,
+        "status": status,
+        "risk_score": risk_score,
+        "failure_types": reason_labels,
+        "failure_categories": [],
+        "failure_reasons": reason_labels,
+        "recommendations": action_labels,
     }
 
 

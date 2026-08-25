@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { failureTypeLabel } from '../lib/failureLabels'
 
 export type MechanicalDetail = {
   metric: string
@@ -79,7 +80,6 @@ export function RiskReportPanel({
   legacyReasons?: string[]
 }) {
   const [open, setOpen] = useState(false)
-  const [processOpen, setProcessOpen] = useState(false)
 
   useEffect(() => {
     const saved = sessionStorage.getItem('pg-detail-open')
@@ -104,10 +104,12 @@ export function RiskReportPanel({
   const types = failureTypes ?? []
   const categories = failureCategories ?? []
   const reasons = failureReasons ?? legacyReasons ?? []
-  const hasProcessSection = types.length > 0 || categories.length > 0 || reasons.length > 0
-  const hasPrintability = Boolean(printability)
+  const showProcessFailures =
+    !printability && (types.length > 0 || categories.length > 0 || reasons.length > 0)
+  const hasAnyContent =
+    Boolean(printability) || Boolean(report) || types.length > 0 || categories.length > 0 || reasons.length > 0
 
-  if (!printability && !report && !hasProcessSection) {
+  if (!hasAnyContent) {
     return (
       <div className="text-center py-12 text-gray-500">
         <p className="text-lg font-medium">No reports yet</p>
@@ -207,17 +209,67 @@ export function RiskReportPanel({
         </div>
       )}
 
+      {showProcessFailures && (
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+            失败类型
+          </h3>
+          {categories.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {categories.map((cat) => (
+                <span
+                  key={cat}
+                  className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900"
+                >
+                  {cat}
+                </span>
+              ))}
+            </div>
+          )}
+          {types.length > 0 ? (
+            <ul className="space-y-2">
+              {types.map((type) => (
+                <li
+                  key={type}
+                  className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm font-medium text-red-900"
+                >
+                  {failureTypeLabel(type)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600">
+              未识别到明显失败类型
+            </p>
+          )}
+          {reasons.length > 0 && (
+            <ul className="space-y-1.5 text-sm text-gray-700 list-disc pl-5">
+              {reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {report && (
         <section className="space-y-4 border-t-2 border-gray-200 pt-4">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-            Mechanical estimate
+            材料性能估计
           </h3>
+          <p className="text-xs text-gray-500">
+            由材料与工艺参数回归得到，不随这份模型外形变化。风险等级对照标准拉伸试样参考范围，不是「能不能打」。
+          </p>
 
           <div>
             <span
               className={`inline-flex px-3 py-1 rounded-full text-sm font-semibold ${RISK_BADGE[report.summary.risk_level]}`}
             >
-              {report.summary.risk_level.toUpperCase()}
+              {report.summary.risk_level === 'low'
+                ? '相对试样偏低风险'
+                : report.summary.risk_level === 'medium'
+                  ? '相对试样中等'
+                  : '相对试样偏高风险'}
             </span>
             <div className="mt-4">
               <div className="flex justify-between text-sm text-gray-600 mb-1">
@@ -239,7 +291,7 @@ export function RiskReportPanel({
                 <li key={p}>{p}</li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-gray-400">Models auto-selected by material</p>
+            <p className="mt-3 text-xs text-gray-400">模型按材料与指标自动选择</p>
           </div>
 
           <div className="border-t border-gray-100 pt-4">
@@ -276,105 +328,6 @@ export function RiskReportPanel({
               </div>
             )}
           </div>
-        </section>
-      )}
-
-      {hasProcessSection && hasPrintability && (
-        <section className="border-t border-gray-200 pt-4">
-          <button
-            type="button"
-            className="w-full min-h-11 flex justify-between items-center text-left font-semibold text-gray-900 hover:text-blue-600 transition cursor-pointer"
-            onClick={() => setProcessOpen((v) => !v)}
-            aria-expanded={processOpen}
-          >
-            <span>Process failure details</span>
-            <span aria-hidden className="text-blue-600 text-lg leading-none">
-              {processOpen ? '−' : '+'}
-            </span>
-          </button>
-          {processOpen && (
-            <div className="mt-4 space-y-3">
-              {categories.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((cat) => (
-                    <span
-                      key={cat}
-                      className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900"
-                    >
-                      {cat}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {types.length > 0 ? (
-                <ul className="space-y-2">
-                  {types.map((type) => (
-                    <li
-                      key={type}
-                      className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-800"
-                    >
-                      {type}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {reasons.length > 0 && (
-                <ul className="space-y-1.5 text-sm text-gray-700 list-disc pl-5">
-                  {reasons.map((reason) => (
-                    <li key={reason}>{reason}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      {hasProcessSection && !hasPrintability && (
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-            Print failure risk
-          </h3>
-          {categories.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {categories.map((cat) => (
-                <span
-                  key={cat}
-                  className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900"
-                >
-                  {cat}
-                </span>
-              ))}
-            </div>
-          )}
-          {types.length > 0 ? (
-            <ul className="space-y-2">
-              {types.map((type) => (
-                <li
-                  key={type}
-                  className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm font-medium text-red-900"
-                >
-                  {type}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600">
-              No print-failure types flagged
-            </p>
-          )}
-          {reasons.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                Why
-              </p>
-              <ul className="space-y-1.5 text-sm text-gray-700 list-disc pl-5">
-                {reasons.map((reason) => (
-                  <li key={reason}>{reason}</li>
-                ))}
-              </ul>
-            </div>
-          )}
         </section>
       )}
     </div>
