@@ -1,0 +1,142 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --pg-bg-0: #e8eef2;
+  --pg-bg-1: #d4dde6;
+  --pg-ink: #3d4a56;
+  --pg-muted: #7a8b9a;
+  --pg-accent: #7a9ab0;
+  --pg-accent-deep: #5c7a8c;
+  --pg-fail: #b08989;
+  --pg-success: #8a9a8a;
+  --pg-surface: rgba(245, 248, 250, 0.92);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--pg-ink);
+  background: var(--pg-bg-0);
+}
+
+.bg-pg-atmosphere {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 35%, #f4f7f9 0%, transparent 55%),
+    linear-gradient(165deg, #e8eef2 0%, #d4dde6 48%, #c5d0d8 100%);
+}
+
+.bg-pg-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  mix-blend-mode: soft-light;
+}
+
+.font-display {
+  font-family: var(--font-fraunces), Georgia, 'Times New Roman', serif;
+}
+
+.font-ui {
+  font-family: var(--font-dm-sans), 'Segoe UI', sans-serif;
+}
+
+@keyframes stage-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes drawer-panel {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-stage-rise {
+  animation: stage-rise 0.45s ease-out both;
+}
+
+.animate-drawer-panel {
+  animation: drawer-panel 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stage-rise,
+  .animate-drawer-panel {
+    animation: none;
+  }
+}
+
+/* The upper quarter is reserved for the title at every viewport size. */
+.pg-page { background: #c4deeb; height: 100svh; min-height: 560px; }
+.pg-title-region { position: absolute; inset: 0 0 auto; z-index: 20; height: 25%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 16px; text-align: center; }
+.pg-stage-region { position: absolute; inset: 25% 0 0; }
+.pg-animation-stage { position: relative; width: 100%; height: 100%; background: #c4deeb; }
+.pg-stage-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.pg-scene-clear { opacity: 0; transition: opacity 700ms ease-in; }
+.pg-printer-target { position: absolute; left: 32%; top: 23%; width: 36%; height: 54%; cursor: pointer; border-radius: 28px; }
+.pg-paper-target { position: absolute; left: 28%; top: 40%; width: 44%; height: 36%; cursor: pointer; border-radius: 16px; }
+.pg-paper-label { position: absolute; top: 100%; left: 0; right: 0; padding-top: 8px; font-size: 14px; color: #344751; }
+.pg-stage-controls { position: absolute; inset: auto 0 16px; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; }
+.pg-printer-dialog { margin: auto; padding: 0; border: 1px solid #b8c6d0; border-radius: 24px; width: min(480px, calc(100vw - 32px)); max-height: 90svh; overflow: auto; background: #f5f8fa; color: #344751; box-shadow: 0 24px 80px #263d4933; }
+.pg-printer-dialog::backdrop { background: #243d4b55; backdrop-filter: blur(4px); }
+button:focus-visible, input:focus-visible { outline: 3px solid #255849; outline-offset: 4px; }
+@media (max-width: 640px) {
+  .pg-stage-media { object-fit: cover; }
+  .pg-printer-target { left: 15%; width: 70%; }
+  .pg-paper-target { left: 10%; width: 80%; }
+  .pg-title-region h1 { font-size: clamp(28px, 8vw, 40px); }
+}
+@media (max-height: 580px) and (min-width: 641px) {
+  .pg-page { height: 100svh; min-height: 420px; }
+  .pg-title-region h1 { font-size: 30px; }
+  .pg-title-region p { margin-top: 4px; margin-bottom: 0; font-size: 11px; }
+  .pg-stage-controls { bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .pg-scene-clear { transition: none; } }
+
+/* Blend the rendered floor into the page instead of displaying a video rectangle. */
+.pg-stage-media { left: 50%; right: auto; width: auto; max-width: 100%; transform: translateX(-50%); mask-image: radial-gradient(ellipse at 50% 55%, #000 58%, transparent 82%); }
+@media (max-width: 640px) {
+  .pg-stage-media { width: 150%; max-width: none; height: auto; aspect-ratio: 1280 / 900; top: 50%; bottom: auto; transform: translate(-50%, -50%); object-fit: contain; mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 85%, transparent); }
+}
+
+/* Give the printer more presence while retaining the title's upper quarter. */
+.pg-title-region h1 { font-size: clamp(52px, 6vw, 86px); line-height: 1.05; }
+.pg-stage-media { transform: translate(-50%, -10%) scale(1.22); transform-origin: 50% 55%; }
+.pg-printer-target { left: 28%; top: 16%; width: 44%; height: 66%; }
+.pg-paper-target { left: 22%; top: 30%; width: 56%; height: 44%; }
+@media (max-width: 640px) {
+  .pg-title-region h1 { font-size: clamp(36px, 10vw, 46px); }
+  .pg-stage-media { width: 180%; top: 44%; transform: translate(-50%, -50%); }
+  .pg-printer-target { left: 10%; top: 14%; width: 80%; height: 65%; }
+  .pg-paper-target { left: 5%; top: 30%; width: 90%; height: 44%; }
+}
+@media (max-height: 580px) and (min-width: 641px) {
+  .pg-title-region h1 { font-size: 40px; }
+  .pg-stage-media { transform: translate(-50%, -12%) scale(1.16); }
+}
+
+/* Keep the language controls clear of the title on narrow screens. */
+@media (max-width: 639px) {
+  .pg-toolbar > button:last-child { max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
+  .pg-title-region { height: 28%; padding-top: 64px; justify-content: center; }
+  .pg-title-region > p:first-child { display: none; }
+  .pg-stage-region { top: 28%; }
+}
